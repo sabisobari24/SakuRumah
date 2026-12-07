@@ -57,7 +57,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onLogin, error, errorDomain 
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] dark:bg-[#09111E] text-slate-900 dark:text-slate-100 flex flex-col justify-between">
+    <div className="min-h-screen pt-safe pb-safe bg-[#F4F7FC] dark:bg-[#09111E] text-slate-900 dark:text-slate-100 flex flex-col justify-between">
       <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4">
         <LakuLogo />
         <PWAInstallButton />

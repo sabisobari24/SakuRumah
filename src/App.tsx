@@ -267,24 +267,26 @@ function FamilyFinanceApp() {
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="lg:hidden bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between gap-3">
-        <LakuLogo size="sm" />
-        <div className="flex items-center gap-2 shrink-0">
-          <PWAInstallButton variant="compact" />
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            aria-label="Pengaturan"
-            className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border ${
-              activeTab === 'settings'
-                ? 'border-[#005CE6] bg-blue-50 dark:bg-blue-950/60 text-[#005CE6] dark:text-sky-400'
-                : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-            }`}
-          >
-            <Settings className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
+      <div className="lg:hidden pt-safe bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800">
+        <header className="px-4 py-2.5 flex items-center justify-between gap-3">
+          <LakuLogo size="sm" />
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="compact" />
+            <button
+              type="button"
+              onClick={() => setActiveTab('settings')}
+              aria-label="Pengaturan"
+              className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border ${
+                activeTab === 'settings'
+                  ? 'border-[#005CE6] bg-blue-50 dark:bg-blue-950/60 text-[#005CE6] dark:text-sky-400'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+      </div>
 
       {/* Main Content */}
       <main className="lg:pl-64 pb-24 lg:pb-12">

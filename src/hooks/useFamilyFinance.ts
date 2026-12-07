@@ -283,9 +283,31 @@ export function useFamilyFinance() {
     setAuthErrorDomain(null);
     try {
       if (Capacitor.isNativePlatform()) {
-        const result = await FirebaseAuthentication.signInWithGoogle({
-          skipNativeAuth: true,
-        });
+        let result;
+        try {
+          result = await FirebaseAuthentication.signInWithGoogle({
+            skipNativeAuth: true,
+          });
+        } catch (nativeErr) {
+          const nativeMsg =
+            nativeErr instanceof Error ? nativeErr.message : String(nativeErr ?? '');
+          const lowerNative = nativeMsg.toLowerCase();
+          const shouldFallback =
+            lowerNative.includes('[16]') ||
+            lowerNative.includes('reauth failed') ||
+            lowerNative.includes('no credentials') ||
+            lowerNative.includes('nocredential');
+
+          if (!shouldFallback) {
+            throw nativeErr;
+          }
+
+          result = await FirebaseAuthentication.signInWithGoogle({
+            skipNativeAuth: true,
+            useCredentialManager: false,
+          });
+        }
+
         const idToken = result.credential?.idToken;
         if (!idToken) {
           throw new Error('Token akun Google tidak diterima dari perangkat Android.');
@@ -299,6 +321,7 @@ export function useFamilyFinance() {
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
       const rawMessage = err instanceof Error ? err.message : String(err ?? '');
+      const lowerRaw = rawMessage.toLowerCase();
       const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
 
       if (code === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
@@ -322,8 +345,9 @@ export function useFamilyFinance() {
       if (
         code === 'auth/popup-closed-by-user' ||
         code === 'auth/cancelled-popup-request' ||
-        rawMessage.includes('canceled') ||
-        rawMessage.includes('cancelled')
+        lowerRaw.includes('12501') ||
+        lowerRaw.includes('canceled') ||
+        lowerRaw.includes('cancelled')
       ) {
         setAuthError('Proses masuk dengan Google dibatalkan.');
         return;
@@ -331,11 +355,13 @@ export function useFamilyFinance() {
 
       if (
         rawMessage.includes('10:') ||
-        rawMessage.toLowerCase().includes('developer error') ||
-        rawMessage.toLowerCase().includes('no credentials available')
+        rawMessage.includes('[16]') ||
+        lowerRaw.includes('reauth failed') ||
+        lowerRaw.includes('developer error') ||
+        lowerRaw.includes('no credentials available')
       ) {
         setAuthError(
-          'Login Android memerlukan pendaftaran aplikasi Android (id.sakurumah.keuangan) beserta SHA-1 build di Firebase Console.'
+          'Autentikasi Google Android ditolak (pastikan aplikasi id.sakurumah.keuangan beserta Debug SHA-1 terbaru dari GitHub Actions sudah didaftarkan di Firebase Console → Project Settings → Your apps). Jika menggunakan akun sekolah/kantor, coba akun @gmail.com biasa.'
         );
         return;
       }
