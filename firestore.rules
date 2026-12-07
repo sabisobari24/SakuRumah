@@ -1,0 +1,412 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidDateString(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthKey(m) {
+      return m is string && m.size() == 7 && m.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isValidTimeString(t) {
+      return t is string && t.size() == 5 && t.matches('^[0-9]{2}:[0-9]{2}$');
+    }
+
+    function isFamilyMember(familyId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/families/$(familyId))
+        && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberUids;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'familyId',
+          'reminderEnabled', 'reminderTime', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'familyId',
+          'reminderEnabled', 'reminderTime', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidId(data.familyId)
+        && data.reminderEnabled is bool
+        && isValidTimeString(data.reminderTime)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamily(data, familyId) {
+      return data.keys().hasAll([
+          'id', 'name', 'ownerId', 'memberUids', 'memberLabels',
+          'monthlyIncomeTarget', 'needsRatio', 'wantsRatio',
+          'savingInvestRatio', 'currency', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'ownerId', 'memberUids', 'memberLabels',
+          'monthlyIncomeTarget', 'needsRatio', 'wantsRatio',
+          'savingInvestRatio', 'currency', 'lastInviteCode', 'createdAt', 'updatedAt'
+        ])
+        && data.id == familyId
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidId(data.ownerId)
+        && data.memberUids is list
+        && data.memberUids.size() >= 1 && data.memberUids.size() <= 10
+        && data.memberUids[0] is string
+        && request.auth.uid in data.memberUids
+        && data.memberLabels is list
+        && data.memberLabels.size() >= 1 && data.memberLabels.size() <= 10
+        && data.memberLabels[0] is string
+        && data.monthlyIncomeTarget is number && data.monthlyIncomeTarget >= 0 && data.monthlyIncomeTarget <= 100000000000
+        && data.needsRatio is number && data.needsRatio >= 0 && data.needsRatio <= 100
+        && data.wantsRatio is number && data.wantsRatio >= 0 && data.wantsRatio <= 100
+        && data.savingInvestRatio is number && data.savingInvestRatio >= 0 && data.savingInvestRatio <= 100
+        && (data.needsRatio + data.wantsRatio + data.savingInvestRatio) == 100
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && (!('lastInviteCode' in data) || isValidId(data.lastInviteCode))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyInvite(data, inviteCode) {
+      return data.keys().hasAll(['code', 'familyId', 'familyName', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['code', 'familyId', 'familyName', 'ownerId', 'createdAt'])
+        && data.code == inviteCode
+        && isValidId(data.code)
+        && isValidId(data.familyId)
+        && data.familyName is string && data.familyName.size() >= 1 && data.familyName.size() <= 80
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTransaction(data, familyId, transactionId) {
+      return data.keys().hasAll([
+          'id', 'familyId', 'type', 'category', 'amount', 'date',
+          'monthKey', 'memberName', 'account', 'note', 'goalId',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'familyId', 'type', 'category', 'amount', 'date',
+          'monthKey', 'memberName', 'account', 'note', 'goalId',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == transactionId
+        && isValidId(data.id)
+        && data.familyId == familyId
+        && isValidId(data.familyId)
+        && data.type in ['income', 'expense', 'saving', 'investment']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000000
+        && isValidDateString(data.date)
+        && isValidMonthKey(data.monthKey)
+        && data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 40
+        && data.account is string && data.account.size() >= 1 && data.account.size() <= 40
+        && data.note is string && data.note.size() <= 200
+        && data.goalId is string && data.goalId.size() <= 128
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudget(data, familyId, budgetId) {
+      return data.keys().hasAll([
+          'id', 'familyId', 'category', 'limitAmount', 'alertThreshold',
+          'group', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'familyId', 'category', 'limitAmount', 'alertThreshold',
+          'group', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == budgetId
+        && isValidId(data.id)
+        && data.familyId == familyId
+        && isValidId(data.familyId)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.limitAmount is number && data.limitAmount > 0 && data.limitAmount <= 100000000000
+        && data.alertThreshold is number && data.alertThreshold >= 50 && data.alertThreshold <= 100
+        && data.group in ['needs', 'wants']
+        && data.isActive is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data, familyId, goalId) {
+      return data.keys().hasAll([
+          'id', 'familyId', 'title', 'kind', 'instrument', 'targetAmount',
+          'currentAmount', 'monthlyTarget', 'expectedAnnualReturn',
+          'targetDate', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'familyId', 'title', 'kind', 'instrument', 'targetAmount',
+          'currentAmount', 'monthlyTarget', 'expectedAnnualReturn',
+          'targetDate', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == goalId
+        && isValidId(data.id)
+        && data.familyId == familyId
+        && isValidId(data.familyId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.kind in ['saving', 'investment']
+        && data.instrument is string && data.instrument.size() >= 1 && data.instrument.size() <= 60
+        && data.targetAmount is number && data.targetAmount > 0 && data.targetAmount <= 100000000000
+        && data.currentAmount is number && data.currentAmount >= 0 && data.currentAmount <= 100000000000
+        && data.monthlyTarget is number && data.monthlyTarget >= 0 && data.monthlyTarget <= 100000000000
+        && data.expectedAnnualReturn is number && data.expectedAnnualReturn >= 0 && data.expectedAnnualReturn <= 100
+        && isValidDateString(data.targetDate)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyMessage(data, familyId, messageId) {
+      return data.keys().hasAll([
+          'id', 'familyId', 'senderUid', 'senderName',
+          'senderRole', 'text', 'topic', 'relatedAmount', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'familyId', 'senderUid', 'senderName',
+          'senderRole', 'text', 'topic', 'relatedAmount', 'createdAt'
+        ])
+        && data.id == messageId
+        && isValidId(data.id)
+        && data.familyId == familyId
+        && isValidId(data.familyId)
+        && data.senderUid == request.auth.uid
+        && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderRole is string && data.senderRole.size() >= 1 && data.senderRole.size() <= 40
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.topic in ['umum', 'belanja', 'anggaran', 'tabungan']
+        && data.relatedAmount is number && data.relatedAmount >= 0 && data.relatedAmount <= 100000000000
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'familyId', 'reminderEnabled', 'reminderTime', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /familyInvites/{inviteCode} {
+      allow get: if isValidId(inviteCode) && isSignedIn();
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(inviteCode)
+        && isValidFamilyInvite(incoming(), inviteCode)
+        && incoming().createdAt == request.time
+        && isFamilyMember(incoming().familyId);
+      allow update: if false;
+      allow delete: if isVerifiedUser()
+        && isValidId(inviteCode)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /families/{familyId} {
+      allow get: if isValidId(familyId)
+        && isSignedIn()
+        && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn()
+        && request.auth.uid in existing().memberUids;
+      allow create: if isVerifiedUser()
+        && isValidId(familyId)
+        && incoming().ownerId == request.auth.uid
+        && isValidFamily(incoming(), familyId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(familyId)
+        && isValidFamily(incoming(), familyId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner updates family configuration
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'memberUids', 'memberLabels', 'monthlyIncomeTarget',
+            'needsRatio', 'wantsRatio', 'savingInvestRatio', 'updatedAt'
+          ]))
+          ||
+          // Action 2: Verified member joins via valid invite code
+          (incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'lastInviteCode', 'updatedAt'])
+            && isValidId(incoming().lastInviteCode)
+            && exists(/databases/$(database)/documents/familyInvites/$(incoming().lastInviteCode))
+            && get(/databases/$(database)/documents/familyInvites/$(incoming().lastInviteCode)).data.familyId == familyId
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && request.auth.uid in incoming().memberUids)
+        );
+      allow delete: if false;
+
+      match /transactions/{transactionId} {
+        allow get: if isValidId(familyId) && isValidId(transactionId) && isFamilyMember(familyId);
+        allow list: if isValidId(familyId) && isFamilyMember(familyId);
+        allow create: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(transactionId)
+          && incoming().createdBy == request.auth.uid
+          && isValidTransaction(incoming(), familyId, transactionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isFamilyMember(familyId)
+          && (incoming().goalId == '' || existsAfter(/databases/$(database)/documents/families/$(familyId)/goals/$(incoming().goalId)));
+        allow update: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), familyId, transactionId)
+          && isFamilyMember(familyId)
+          && incoming().id == existing().id
+          && incoming().familyId == existing().familyId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'category', 'amount', 'date', 'monthKey',
+            'memberName', 'account', 'note', 'goalId', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(transactionId)
+          && isFamilyMember(familyId);
+      }
+
+      match /budgets/{budgetId} {
+        allow get: if isValidId(familyId) && isValidId(budgetId) && isFamilyMember(familyId);
+        allow list: if isValidId(familyId) && isFamilyMember(familyId);
+        allow create: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(budgetId)
+          && incoming().createdBy == request.auth.uid
+          && isValidBudget(incoming(), familyId, budgetId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isFamilyMember(familyId);
+        allow update: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(budgetId)
+          && isValidBudget(incoming(), familyId, budgetId)
+          && isFamilyMember(familyId)
+          && incoming().id == existing().id
+          && incoming().familyId == existing().familyId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'limitAmount', 'alertThreshold', 'group', 'isActive', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(budgetId)
+          && isFamilyMember(familyId);
+      }
+
+      match /goals/{goalId} {
+        allow get: if isValidId(familyId) && isValidId(goalId) && isFamilyMember(familyId);
+        allow list: if isValidId(familyId) && isFamilyMember(familyId);
+        allow create: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(goalId)
+          && incoming().createdBy == request.auth.uid
+          && isValidGoal(incoming(), familyId, goalId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isFamilyMember(familyId);
+        allow update: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(goalId)
+          && isValidGoal(incoming(), familyId, goalId)
+          && isFamilyMember(familyId)
+          && incoming().id == existing().id
+          && incoming().familyId == existing().familyId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentAmount', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'kind', 'instrument', 'targetAmount', 'currentAmount',
+              'monthlyTarget', 'expectedAnnualReturn', 'targetDate', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(goalId)
+          && isFamilyMember(familyId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(familyId) && isValidId(messageId) && isFamilyMember(familyId);
+        allow list: if isValidId(familyId) && isFamilyMember(familyId);
+        allow create: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(messageId)
+          && incoming().senderUid == request.auth.uid
+          && isValidFamilyMessage(incoming(), familyId, messageId)
+          && incoming().createdAt == request.time
+          && isFamilyMember(familyId);
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(familyId)
+          && isValidId(messageId)
+          && existing().senderUid == request.auth.uid
+          && isFamilyMember(familyId);
+      }
+    }
+  }
+}
