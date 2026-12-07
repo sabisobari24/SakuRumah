@@ -327,15 +327,30 @@ export const BankLogoBadge: React.FC<{ bank: string; size?: 'sm' | 'md' }> = ({
   bank,
   size = 'md',
 }) => {
-  const dim = size === 'sm' ? 'w-7 h-7 rounded-lg text-[9px]' : 'w-10 h-10 rounded-xl text-[10px]';
+  const box =
+    size === 'sm'
+      ? 'w-8 h-8 rounded-lg'
+      : 'w-12 h-10 rounded-xl';
 
   if (bank === 'BRI') {
     return (
       <div
-        className={`${dim} bg-gradient-to-br from-[#00529C] to-[#0072CE] text-white font-display font-extrabold flex items-center justify-center shrink-0 shadow-xs relative overflow-hidden`}
+        className={`${box} bg-white border border-slate-200/90 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs px-1`}
+        aria-label="Logo Bank BRI"
       >
-        <span className="tracking-tighter">BRI</span>
-        <span className="absolute bottom-0 inset-x-0 h-1 bg-[#F37021]" />
+        <svg viewBox="0 0 64 36" className="w-full h-full">
+          <rect x="2" y="4" width="60" height="28" rx="6" fill="#00529C" />
+          <path
+            d="M11 11 H21 C24.5 11 26.5 12.7 26.5 15.2 C26.5 17 25.4 18.1 24 18.6 C25.9 19.1 27 20.5 27 22.5 C27 25.3 24.7 27 21 27 H11 Z M15.3 14.3 V17.2 H20.2 C21.5 17.2 22.2 16.6 22.2 15.7 C22.2 14.8 21.5 14.3 20.2 14.3 Z M15.3 20.3 V23.6 H20.6 C22 23.6 22.8 23 22.8 22 C22.8 20.9 22 20.3 20.6 20.3 Z"
+            fill="#FFFFFF"
+          />
+          <path
+            d="M30 11 H40.5 C44 11 46.2 12.9 46.2 16 C46.2 18.3 44.9 19.9 42.8 20.6 L46.8 27 H42 L38.5 21.1 H34.3 V27 H30 Z M34.3 14.4 V17.9 H39.8 C41.3 17.9 42.1 17.2 42.1 16.1 C42.1 15 41.3 14.4 39.8 14.4 Z"
+            fill="#FFFFFF"
+          />
+          <rect x="49.5" y="11" width="4.5" height="16" rx="1" fill="#FFFFFF" />
+          <rect x="2" y="29" width="60" height="3" rx="1.5" fill="#F37021" />
+        </svg>
       </div>
     );
   }
@@ -343,11 +358,30 @@ export const BankLogoBadge: React.FC<{ bank: string; size?: 'sm' | 'md' }> = ({
   if (bank === 'Mandiri') {
     return (
       <div
-        className={`${dim} bg-gradient-to-br from-[#003D79] to-[#0057A8] text-white font-display font-extrabold flex flex-col items-center justify-center shrink-0 shadow-xs relative overflow-hidden`}
+        className={`${box} bg-white border border-slate-200/90 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs px-1`}
+        aria-label="Logo Bank Mandiri"
       >
-        <span className="tracking-tighter leading-none">MDR</span>
-        <svg viewBox="0 0 36 8" className="w-6 h-1.5 mt-0.5" aria-hidden="true">
-          <path d="M1 5 Q12 0 22 4 T35 2" fill="none" stroke="#FFB81C" strokeWidth="2.4" strokeLinecap="round" />
+        <svg viewBox="0 0 72 38" className="w-full h-full">
+          <path
+            d="M22 14 C31 5, 48 4, 62 10 C51 8, 36 10, 26 16 Z"
+            fill="#FFB81C"
+          />
+          <path
+            d="M15 17 C27 9, 46 8, 65 13 C50 12, 34 14, 19 20 Z"
+            fill="#003D79"
+          />
+          <text
+            x="36"
+            y="30"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="800"
+            fontSize="13.5"
+            letterSpacing="-0.5"
+            fill="#003D79"
+          >
+            mandiri
+          </text>
         </svg>
       </div>
     );
@@ -356,10 +390,42 @@ export const BankLogoBadge: React.FC<{ bank: string; size?: 'sm' | 'md' }> = ({
   if (bank === 'DKI') {
     return (
       <div
-        className={`${dim} bg-gradient-to-br from-[#D9232E] to-[#B91C1C] text-white font-display font-extrabold flex flex-col items-center justify-center shrink-0 shadow-xs relative overflow-hidden`}
+        className={`${box} bg-white border border-slate-200/90 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs px-1`}
+        aria-label="Logo Bank DKI"
       >
-        <span className="tracking-tighter leading-none">DKI</span>
-        <span className="w-4 h-0.5 rounded-full bg-[#FACC15] mt-0.5" />
+        <svg viewBox="0 0 72 38" className="w-full h-full">
+          <path
+            d="M15 30 L17.5 14 L20 30 Z"
+            fill="#D9232E"
+          />
+          <path
+            d="M17.5 5 C20 8.5, 21.5 11.5, 17.5 14 C13.5 11.5, 15 8.5, 17.5 5 Z"
+            fill="#F59E0B"
+          />
+          <rect x="12" y="29" width="11" height="2.8" rx="1.2" fill="#D9232E" />
+          <text
+            x="45"
+            y="16.5"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="700"
+            fontSize="7.5"
+            fill="#475569"
+          >
+            BANK
+          </text>
+          <text
+            x="45"
+            y="29"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="900"
+            fontSize="14.5"
+            fill="#D9232E"
+          >
+            DKI
+          </text>
+        </svg>
       </div>
     );
   }
@@ -367,10 +433,31 @@ export const BankLogoBadge: React.FC<{ bank: string; size?: 'sm' | 'md' }> = ({
   if (bank === 'BTN') {
     return (
       <div
-        className={`${dim} bg-gradient-to-br from-[#005596] to-[#0284C7] text-white font-display font-extrabold flex flex-col items-center justify-center shrink-0 shadow-xs relative overflow-hidden`}
+        className={`${box} bg-white border border-slate-200/90 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs px-1`}
+        aria-label="Logo Bank BTN"
       >
-        <span className="tracking-tighter leading-none">BTN</span>
-        <span className="absolute top-0 inset-x-0 h-1 bg-[#F37021]" />
+        <svg viewBox="0 0 72 38" className="w-full h-full">
+          <polygon
+            points="17,5 28,11 28,25 17,31 6,25 6,11"
+            fill="#005596"
+          />
+          <path
+            d="M10 18 L17 11.5 L24 18 V24.5 H20 V19.5 H14 V24.5 H10 Z"
+            fill="#F37021"
+          />
+          <text
+            x="49"
+            y="24.5"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="900"
+            fontSize="15"
+            letterSpacing="0.3"
+            fill="#005596"
+          >
+            BTN
+          </text>
+        </svg>
       </div>
     );
   }
@@ -378,10 +465,106 @@ export const BankLogoBadge: React.FC<{ bank: string; size?: 'sm' | 'md' }> = ({
   if (bank === 'BSI') {
     return (
       <div
-        className={`${dim} bg-gradient-to-br from-[#00A39D] to-[#007C77] text-white font-display font-extrabold flex flex-col items-center justify-center shrink-0 shadow-xs relative overflow-hidden`}
+        className={`${box} bg-white border border-slate-200/90 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs px-1`}
+        aria-label="Logo Bank BSI"
       >
-        <span className="tracking-tighter leading-none">BSI</span>
-        <span className="w-1.5 h-1.5 rounded-full bg-[#F7941D] mt-0.5" />
+        <svg viewBox="0 0 72 38" className="w-full h-full">
+          <polygon
+            points="57,4 58.9,9.2 64.4,9.3 60,12.6 61.6,17.8 57,14.7 52.4,17.8 54,12.6 49.6,9.3 55.1,9.2"
+            fill="#F7941D"
+          />
+          <text
+            x="31"
+            y="28"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="900"
+            fontSize="18"
+            letterSpacing="0.5"
+            fill="#00A39D"
+          >
+            BSI
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (bank === 'GoPay') {
+    return (
+      <div
+        className={`${box} bg-white border border-slate-200/90 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs px-1`}
+        aria-label="Logo GoPay"
+      >
+        <svg viewBox="0 0 72 38" className="w-full h-full">
+          <circle cx="17" cy="19" r="10.5" fill="#00AED6" />
+          <path
+            d="M17 12.5 A6.5 6.5 0 1 0 23.3 20.5 H17 V17.5 H20.2 A3.5 3.5 0 1 1 17 15.5 Z"
+            fill="#FFFFFF"
+          />
+          <circle cx="17" cy="19" r="2.2" fill="#FFFFFF" />
+          <text
+            x="49"
+            y="23"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="800"
+            fontSize="12.5"
+            letterSpacing="-0.4"
+            fill="#00AED6"
+          >
+            gopay
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (bank === 'ShopeePay') {
+    return (
+      <div
+        className={`${box} bg-white border border-slate-200/90 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs px-1`}
+        aria-label="Logo ShopeePay"
+      >
+        <svg viewBox="0 0 76 38" className="w-full h-full">
+          <path
+            d="M12.5 12 C12.5 8.5, 19.5 8.5, 19.5 12"
+            fill="none"
+            stroke="#EE4D2D"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <rect x="7.5" y="12" width="17" height="17" rx="3.5" fill="#EE4D2D" />
+          <path
+            d="M18.7 16.3 C18 15.6, 16.9 15.2, 15.8 15.3 C14.3 15.4, 13.4 16.2, 13.4 17.2 C13.4 18.2, 14.4 18.7, 16.1 19.2 C17.8 19.7, 19 20.3, 19 21.8 C19 23.4, 17.6 24.4, 15.7 24.4 C14.3 24.4, 13.1 23.9, 12.4 23"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <text
+            x="50"
+            y="18"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="800"
+            fontSize="9.5"
+            fill="#EE4D2D"
+          >
+            Shopee
+          </text>
+          <text
+            x="50"
+            y="28"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="800"
+            fontSize="10"
+            fill="#1E293B"
+          >
+            Pay
+          </text>
+        </svg>
       </div>
     );
   }
@@ -390,7 +573,7 @@ export const BankLogoBadge: React.FC<{ bank: string; size?: 'sm' | 'md' }> = ({
   const Icon = vis.icon;
   return (
     <div
-      className={`${dim} ${vis.bgClass} ${vis.textClass} flex items-center justify-center shrink-0`}
+      className={`${box} ${vis.bgClass} ${vis.textClass} flex items-center justify-center shrink-0`}
     >
       <Icon className={size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
     </div>

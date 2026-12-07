@@ -21,8 +21,10 @@ import {
 } from '../lib/formatters';
 import {
   ACCOUNTS,
+  BANK_ACCOUNTS,
   BANK_METADATA,
   BudgetStatus,
+  EWALLET_ACCOUNTS,
   EXPENSE_CATEGORIES,
   Goal,
   INCOME_CATEGORIES,
@@ -432,54 +434,136 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
             </div>
           </div>
 
-          {/* Interactive Bank Source Selector (BRI, Mandiri, DKI, BTN, BSI) */}
-          <div className="space-y-1.5">
+          {/* Interactive Bank & Digital Wallet Selector */}
+          <div className="space-y-3">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Sumber Nama Bank
+              Sumber Dana (Bank &amp; Dompet Digital)
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {bankOptions.map((bank) => {
-                const meta = BANK_METADATA[bank];
-                const selected = account === bank;
-                return (
-                  <button
-                    key={bank}
-                    type="button"
-                    onClick={() => setAccount(bank)}
-                    className={`min-h-[58px] px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left transition-all active:scale-[0.97] ${
-                      selected
-                        ? `${meta?.accentBorder || 'border-[#005CE6]'} ${meta?.accentBg || 'bg-blue-50/70 dark:bg-blue-950/40'} border-2 shadow-sm`
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-blue-300 dark:hover:border-slate-600'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <BankLogoBadge bank={bank} size="md" />
-                      <div className="min-w-0">
-                        <p
-                          className={`text-xs font-extrabold truncate ${
-                            selected && meta
-                              ? meta.accentText
-                              : 'text-slate-900 dark:text-white'
-                          }`}
-                        >
-                          {meta ? meta.fullName : bank}
-                        </p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                          {meta ? meta.tagline : 'Rekening Sebelumnya'}
-                        </p>
+
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Bank
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {BANK_ACCOUNTS.map((bank) => {
+                  const meta = BANK_METADATA[bank];
+                  const selected = account === bank;
+                  return (
+                    <button
+                      key={bank}
+                      type="button"
+                      onClick={() => setAccount(bank)}
+                      className={`min-h-[60px] px-2.5 py-2 rounded-2xl border flex items-center justify-between gap-2 text-left transition-all active:scale-[0.97] ${
+                        selected
+                          ? `${meta?.accentBorder || 'border-[#005CE6]'} ${meta?.accentBg || 'bg-blue-50/70 dark:bg-blue-950/40'} border-2 shadow-sm`
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-blue-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <BankLogoBadge bank={bank} size="md" />
+                        <div className="min-w-0">
+                          <p
+                            className={`text-xs font-extrabold truncate ${
+                              selected && meta
+                                ? meta.accentText
+                                : 'text-slate-900 dark:text-white'
+                            }`}
+                          >
+                            {meta ? meta.fullName : bank}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                            {meta?.tagline}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    {selected && (
-                      <CheckCircle2
-                        className={`w-4 h-4 shrink-0 ${
-                          meta ? meta.accentText : 'text-[#005CE6]'
-                        }`}
-                      />
-                    )}
-                  </button>
-                );
-              })}
+                      {selected && (
+                        <CheckCircle2
+                          className={`w-4 h-4 shrink-0 ${
+                            meta ? meta.accentText : 'text-[#005CE6]'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Dompet Digital
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {EWALLET_ACCOUNTS.map((wallet) => {
+                  const meta = BANK_METADATA[wallet];
+                  const selected = account === wallet;
+                  return (
+                    <button
+                      key={wallet}
+                      type="button"
+                      onClick={() => setAccount(wallet)}
+                      className={`min-h-[60px] px-3 py-2 rounded-2xl border flex items-center justify-between gap-2 text-left transition-all active:scale-[0.97] ${
+                        selected
+                          ? `${meta?.accentBorder || 'border-[#005CE6]'} ${meta?.accentBg || 'bg-blue-50/70 dark:bg-blue-950/40'} border-2 shadow-sm`
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-blue-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <BankLogoBadge bank={wallet} size="md" />
+                        <div className="min-w-0">
+                          <p
+                            className={`text-xs font-extrabold truncate ${
+                              selected && meta
+                                ? meta.accentText
+                                : 'text-slate-900 dark:text-white'
+                            }`}
+                          >
+                            {meta ? meta.fullName : wallet}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                            {meta?.tagline}
+                          </p>
+                        </div>
+                      </div>
+                      {selected && (
+                        <CheckCircle2
+                          className={`w-4 h-4 shrink-0 ${
+                            meta ? meta.accentText : 'text-[#005CE6]'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {bankOptions.length > ACCOUNTS.length && (
+              <div className="pt-1">
+                {bankOptions
+                  .filter((b) => !ACCOUNTS.includes(b))
+                  .map((legacyAcc) => {
+                    const selected = account === legacyAcc;
+                    return (
+                      <button
+                        key={legacyAcc}
+                        type="button"
+                        onClick={() => setAccount(legacyAcc)}
+                        className={`min-h-[48px] px-3 py-2 rounded-2xl border flex items-center gap-2 text-left ${
+                          selected
+                            ? 'border-[#005CE6] bg-blue-50/70 dark:bg-blue-950/40 border-2'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950'
+                        }`}
+                      >
+                        <BankLogoBadge bank={legacyAcc} size="sm" />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          {legacyAcc} (Catatan lama)
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
           </div>
 
           {/* Note */}

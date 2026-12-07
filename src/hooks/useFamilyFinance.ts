@@ -304,28 +304,33 @@ export function useFamilyFinance() {
     setAuthErrorDomain(null);
     try {
       if (Capacitor.isNativePlatform()) {
+        const isCancelError = (err: unknown): boolean => {
+          const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+          return (
+            msg.includes('12501') ||
+            msg.includes('12502') ||
+            msg.includes('canceled') ||
+            msg.includes('cancelled') ||
+            msg.includes('user_canceled')
+          );
+        };
+
         let result;
         try {
-          result = await FirebaseAuthentication.signInWithGoogle({
-            skipNativeAuth: true,
-          });
-        } catch (nativeErr) {
-          const nativeMsg =
-            nativeErr instanceof Error ? nativeErr.message : String(nativeErr ?? '');
-          const lowerNative = nativeMsg.toLowerCase();
-          const shouldFallback =
-            lowerNative.includes('[16]') ||
-            lowerNative.includes('reauth failed') ||
-            lowerNative.includes('no credentials') ||
-            lowerNative.includes('nocredential');
-
-          if (!shouldFallback) {
-            throw nativeErr;
-          }
-
+          // Classic Google Sign-In Intent works reliably from Android 6.0 (API 23) through Android 15/16
+          // and avoids "Your device doesn't support credential manager" on lower-spec or older devices.
           result = await FirebaseAuthentication.signInWithGoogle({
             skipNativeAuth: true,
             useCredentialManager: false,
+          });
+        } catch (classicErr) {
+          if (isCancelError(classicErr)) {
+            throw classicErr;
+          }
+          // Fallback to Credential Manager if classic sign-in encounters an issue on newer Android builds
+          result = await FirebaseAuthentication.signInWithGoogle({
+            skipNativeAuth: true,
+            useCredentialManager: true,
           });
         }
 
@@ -367,10 +372,23 @@ export function useFamilyFinance() {
         code === 'auth/popup-closed-by-user' ||
         code === 'auth/cancelled-popup-request' ||
         lowerRaw.includes('12501') ||
+        lowerRaw.includes('12502') ||
         lowerRaw.includes('canceled') ||
         lowerRaw.includes('cancelled')
       ) {
         setAuthError('Proses masuk dengan Google dibatalkan.');
+        return;
+      }
+
+      if (
+        lowerRaw.includes('credential manager') ||
+        lowerRaw.includes('play services') ||
+        lowerRaw.includes('service_missing') ||
+        lowerRaw.includes('service_version_update_required')
+      ) {
+        setAuthError(
+          'Layanan Google Play di perangkat ini perlu diperbarui atau belum aktif. Pastikan Google Play Services aktif dan terpasang akun Google di Pengaturan HP.'
+        );
         return;
       }
 

@@ -197,7 +197,7 @@ export const INVESTMENT_CATEGORIES = [
   'Deposito Berjangka',
 ];
 
-export const ACCOUNTS: string[] = [
+export const BANK_ACCOUNTS: string[] = [
   'BRI',
   'Mandiri',
   'DKI',
@@ -205,10 +205,18 @@ export const ACCOUNTS: string[] = [
   'BSI',
 ];
 
+export const EWALLET_ACCOUNTS: string[] = [
+  'GoPay',
+  'ShopeePay',
+];
+
+export const ACCOUNTS: string[] = [...BANK_ACCOUNTS, ...EWALLET_ACCOUNTS];
+
 export interface BankMeta {
   code: string;
   fullName: string;
   tagline: string;
+  kind: 'bank' | 'ewallet';
   accentBg: string;
   accentBorder: string;
   accentText: string;
@@ -219,6 +227,7 @@ export const BANK_METADATA: Record<string, BankMeta> = {
     code: 'BRI',
     fullName: 'Bank BRI',
     tagline: 'Rakyat Indonesia',
+    kind: 'bank',
     accentBg: 'bg-blue-50/80 dark:bg-blue-950/40',
     accentBorder: 'border-[#00529C] dark:border-sky-400',
     accentText: 'text-[#00529C] dark:text-sky-300',
@@ -226,7 +235,8 @@ export const BANK_METADATA: Record<string, BankMeta> = {
   Mandiri: {
     code: 'Mandiri',
     fullName: 'Bank Mandiri',
-    tagline: 'Livin & Giro',
+    tagline: "Livin' Mandiri",
+    kind: 'bank',
     accentBg: 'bg-amber-50/80 dark:bg-amber-950/30',
     accentBorder: 'border-[#003D79] dark:border-amber-400',
     accentText: 'text-[#003D79] dark:text-amber-300',
@@ -235,6 +245,7 @@ export const BANK_METADATA: Record<string, BankMeta> = {
     code: 'DKI',
     fullName: 'Bank DKI',
     tagline: 'JakOne Mobile',
+    kind: 'bank',
     accentBg: 'bg-rose-50/80 dark:bg-rose-950/30',
     accentBorder: 'border-[#D9232E] dark:border-rose-400',
     accentText: 'text-[#D9232E] dark:text-rose-300',
@@ -243,6 +254,7 @@ export const BANK_METADATA: Record<string, BankMeta> = {
     code: 'BTN',
     fullName: 'Bank BTN',
     tagline: 'Tabungan Negara',
+    kind: 'bank',
     accentBg: 'bg-orange-50/80 dark:bg-orange-950/30',
     accentBorder: 'border-[#005596] dark:border-orange-400',
     accentText: 'text-[#005596] dark:text-orange-300',
@@ -251,9 +263,28 @@ export const BANK_METADATA: Record<string, BankMeta> = {
     code: 'BSI',
     fullName: 'Bank BSI',
     tagline: 'Syariah Indonesia',
+    kind: 'bank',
     accentBg: 'bg-teal-50/80 dark:bg-teal-950/30',
     accentBorder: 'border-[#00A39D] dark:border-teal-400',
     accentText: 'text-[#008C87] dark:text-teal-300',
+  },
+  GoPay: {
+    code: 'GoPay',
+    fullName: 'GoPay',
+    tagline: 'Dompet Digital',
+    kind: 'ewallet',
+    accentBg: 'bg-cyan-50/80 dark:bg-cyan-950/30',
+    accentBorder: 'border-[#00AED6] dark:border-cyan-400',
+    accentText: 'text-[#0094B8] dark:text-cyan-300',
+  },
+  ShopeePay: {
+    code: 'ShopeePay',
+    fullName: 'ShopeePay',
+    tagline: 'Dompet Digital',
+    kind: 'ewallet',
+    accentBg: 'bg-orange-50/80 dark:bg-orange-950/30',
+    accentBorder: 'border-[#EE4D2D] dark:border-orange-400',
+    accentText: 'text-[#EE4D2D] dark:text-orange-300',
   },
 };
 

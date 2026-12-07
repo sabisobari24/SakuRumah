@@ -11,7 +11,7 @@ import {
   Vault,
 } from 'lucide-react';
 import { MonthSwitcher } from '../components/MonthSwitcher';
-import { getCategoryVisual, getMemberVisual } from '../lib/categoryIcons';
+import { BankLogoBadge, getCategoryVisual, getMemberVisual } from '../lib/categoryIcons';
 import {
   formatCompactIDR,
   formatDateID,
@@ -532,10 +532,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </p>
                     </div>
                   </div>
-                  <span className={`font-mono text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 ${amountColor}`}>
-                    {sign}
-                    {formatIDR(tx.amount)}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="hidden sm:block">
+                      <BankLogoBadge bank={tx.account} size="sm" />
+                    </div>
+                    <span className={`font-mono text-xs sm:text-sm font-bold whitespace-nowrap ${amountColor}`}>
+                      {sign}
+                      {formatIDR(tx.amount)}
+                    </span>
+                  </div>
                 </button>
               );
             })}

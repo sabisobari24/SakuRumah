@@ -43,7 +43,7 @@ jobs:
 
       - name: Setup Capacitor Android & Firebase config
         run: |
-          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/cli@^8.0.0 @capacitor/android@^8.0.0
+          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/cli@^7.4.3 @capacitor/android@^7.4.3
           if [ ! -d "android" ]; then
             npx cap add android
           fi
@@ -52,10 +52,11 @@ jobs:
             const varsPath = "android/variables.gradle";
             if (fs.existsSync(varsPath)) {
               let content = fs.readFileSync(varsPath, "utf8");
+              content = content.replace(/minSdkVersion\s*=\s*\d+/, "minSdkVersion = 23");
               if (!content.includes("rgcfaIncludeGoogle")) {
                 content = content.replace("ext {", "ext {\n    rgcfaIncludeGoogle = true");
-                fs.writeFileSync(varsPath, content);
               }
+              fs.writeFileSync(varsPath, content);
             }
             const cfg = JSON.parse(fs.readFileSync("firebase-applet-config.json", "utf8"));
             fs.mkdirSync("android/app/src/main/res/values", { recursive: true });

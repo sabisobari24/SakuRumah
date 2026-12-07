@@ -438,7 +438,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                     Instrumen / Sumber Bank
                   </label>
                   <div className="flex flex-wrap gap-1.5 pb-1">
-                    {['Bank BRI', 'Bank Mandiri', 'Bank DKI', 'Bank BTN', 'Bank BSI', 'Reksa Dana', 'Emas'].map(
+                    {['Bank BRI', 'Bank Mandiri', 'Bank DKI', 'Bank BTN', 'Bank BSI', 'GoPay', 'ShopeePay', 'Reksa Dana', 'Emas'].map(
                       (preset) => (
                         <button
                           key={preset}
