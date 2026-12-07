@@ -89,13 +89,22 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Print Signing SHA-1 for Firebase Android Setup
+        working-directory: android
         run: |
-          if [ -f "$HOME/.android/debug.keystore" ]; then
-            SHA1=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android 2>/dev/null | grep "SHA1:" | awk '{print $2}')
-            echo "### SakuRumah Android APK Info" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Package Name: \`id.sakurumah.keuangan\`" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Debug SHA-1: \`$SHA1\`" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          REPORT=$(./gradlew signingReport --no-daemon 2>&1 || true)
+          SHA1=$(echo "$REPORT" | grep -m 1 "SHA1:" | sed 's/.*SHA1:[[:space:]]*//' | tr -d '\r')
+          SHA256=$(echo "$REPORT" | grep -m 1 "SHA-256:" | sed 's/.*SHA-256:[[:space:]]*//' | tr -d '\r')
+          echo "=========================================="
+          echo "Package Name : id.sakurumah.keuangan"
+          echo "Debug SHA-1  : $SHA1"
+          echo "Debug SHA-256: $SHA256"
+          echo "=========================================="
+          {
+            echo "### SakuRumah Android APK Info"
+            echo "- Package Name: \`id.sakurumah.keuangan\`"
+            echo "- Debug SHA-1: \`$SHA1\`"
+            echo "- Debug SHA-256: \`$SHA256\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Copy APK artifact
         run: |
