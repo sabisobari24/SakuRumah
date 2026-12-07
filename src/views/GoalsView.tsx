@@ -37,6 +37,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
   const [annualReturn, setAnnualReturn] = useState(6);
   const [targetDate, setTargetDate] = useState('2029-12-31');
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [simMonthly, setSimMonthly] = useState(1500000);
   const [simReturn, setSimReturn] = useState(9);
@@ -58,6 +59,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
   const finalProjection = projection[projection.length - 1];
 
   const openCreateModal = () => {
+    setFormError(null);
     setEditingGoal(null);
     setTitle('');
     setKind('investment');
@@ -71,6 +73,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
   };
 
   const openEditModal = (g: Goal) => {
+    setFormError(null);
     setEditingGoal(g);
     setTitle(g.title);
     setKind(g.kind);
@@ -88,6 +91,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
     const targetAmount = parseNumberInput(targetDisplay);
     if (!title.trim() || targetAmount <= 0) return;
     setSaving(true);
+    setFormError(null);
     try {
       await onSaveGoal(
         {
@@ -103,6 +107,8 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
         editingGoal ?? undefined
       );
       setModalOpen(false);
+    } catch {
+      setFormError('Gagal menyimpan target dana. Periksa koneksi lalu coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -509,6 +515,12 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                   />
                 </div>
               </div>
+
+              {formError && (
+                <p className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-200">
+                  {formError}
+                </p>
+              )}
 
               <div className="flex items-center gap-3 pt-2">
                 <button

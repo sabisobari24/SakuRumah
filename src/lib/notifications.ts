@@ -11,8 +11,12 @@ export async function requestNotificationPermission(): Promise<NotificationSuppo
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported';
   }
-  const result = await Notification.requestPermission();
-  return result as NotificationSupportStatus;
+  try {
+    const result = await Notification.requestPermission();
+    return result as NotificationSupportStatus;
+  } catch {
+    return 'unsupported';
+  }
 }
 
 export async function sendBudgetNotification(title: string, body: string): Promise<boolean> {

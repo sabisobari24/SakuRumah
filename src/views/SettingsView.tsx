@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   Copy,
@@ -61,8 +61,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinFeedback, setJoinFeedback] = useState<string | null>(null);
 
+  const isOwner = !profile || family.ownerId === profile.uid;
   const ratioSum = needsRatio + wantsRatio + savingInvestRatio;
   const displayInviteCode = generatedCode || activeInvite?.code || null;
+
+  useEffect(() => {
+    setName(family.name);
+    setIncomeDisplay(formatNumberInput(String(family.monthlyIncomeTarget)));
+    setMemberLabels(family.memberLabels);
+    setNeedsRatio(family.needsRatio);
+    setWantsRatio(family.wantsRatio);
+    setSavingInvestRatio(family.savingInvestRatio);
+  }, [family]);
 
   const handleAddMember = () => {
     const clean = newMember.trim();
@@ -91,29 +101,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         savingInvestRatio,
       });
       setFeedback('Tersimpan.');
+    } catch {
+      setFeedback('Gagal menyimpan perubahan. Pastikan koneksi stabil.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleCreateInvite = async () => {
-    const code = await onCreateInviteCode();
-    if (code) setGeneratedCode(code);
+    setJoinFeedback(null);
+    try {
+      const code = await onCreateInviteCode();
+      if (code) setGeneratedCode(code);
+    } catch {
+      setJoinFeedback('Gagal membuat kode undangan. Coba lagi.');
+    }
   };
 
   const handleCopyInvite = async () => {
     if (!displayInviteCode) return;
-    await navigator.clipboard.writeText(displayInviteCode);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
+    try {
+      await navigator.clipboard.writeText(displayInviteCode);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      setJoinFeedback(`Kode undangan: ${displayInviteCode}`);
+    }
   };
 
   const handleJoinFamily = async (e: React.FormEvent) => {
     e.preventDefault();
     setJoinFeedback(null);
-    const res = await onJoinFamilyByCode(joinCodeInput);
-    setJoinFeedback(res.message);
-    if (res.ok) setJoinCodeInput('');
+    try {
+      const res = await onJoinFamilyByCode(joinCodeInput);
+      setJoinFeedback(res.message);
+      if (res.ok) setJoinCodeInput('');
+    } catch {
+      setJoinFeedback('Gagal bergabung ke keluarga. Periksa kode undangan dan koneksi Anda.');
+    }
   };
 
   return (
@@ -256,11 +281,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
+          {!isOwner && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Profil dan rasio hanya dapat diubah oleh pembuat keluarga.
+            </p>
+          )}
+
           {feedback && <p className="text-xs font-semibold text-green-600 dark:text-green-400">{feedback}</p>}
 
           <button
             type="submit"
-            disabled={saving || ratioSum !== 100}
+            disabled={!isOwner || saving || ratioSum !== 100}
             className="w-full sm:w-auto min-h-[44px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 disabled:opacity-50 text-white text-sm font-semibold px-6 py-2.5 shadow-sm shadow-blue-600/20"
           >
             {saving ? 'Menyimpan...' : 'Simpan'}

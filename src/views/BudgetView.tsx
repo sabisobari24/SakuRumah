@@ -50,12 +50,14 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const [alertThreshold, setAlertThreshold] = useState(80);
   const [group, setGroup] = useState<BudgetGroup>('needs');
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [permStatus, setPermStatus] = useState(getNotificationPermissionStatus());
   const [reminderTime, setReminderTime] = useState(profile?.reminderTime || '20:00');
   const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
 
   const openCreateModal = () => {
+    setFormError(null);
     setEditingBudget(null);
     setCategory(EXPENSE_CATEGORIES[0].name);
     setLimitDisplay('2.000.000');
@@ -65,6 +67,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   };
 
   const openEditModal = (b: Budget) => {
+    setFormError(null);
     setEditingBudget(b);
     setCategory(b.category);
     setLimitDisplay(formatNumberInput(String(b.limitAmount)));
@@ -78,6 +81,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     const amount = parseNumberInput(limitDisplay);
     if (amount <= 0) return;
     setSaving(true);
+    setFormError(null);
     try {
       await onSaveBudget(
         {
@@ -89,6 +93,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         editingBudget ?? undefined
       );
       setModalOpen(false);
+    } catch {
+      setFormError('Gagal menyimpan pos anggaran. Periksa koneksi lalu coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -342,7 +348,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+          <div className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                 {editingBudget ? 'Ubah Pos' : 'Pos Anggaran Baru'}
@@ -423,6 +429,12 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   />
                 </div>
               </div>
+
+              {formError && (
+                <p className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-200">
+                  {formError}
+                </p>
+              )}
 
               <div className="flex items-center gap-3 pt-2">
                 <button

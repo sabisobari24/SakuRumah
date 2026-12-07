@@ -37,6 +37,9 @@ function FamilyFinanceApp() {
     authReady,
     loadingData,
     authError,
+    authErrorDomain,
+    appError,
+    clearAppError,
     profile,
     family,
     transactions,
@@ -164,7 +167,11 @@ function FamilyFinanceApp() {
     return (
       <>
         <OfflineIndicator />
-        <AuthGate onLogin={loginWithGoogle} error={authError} />
+        <AuthGate
+          onLogin={loginWithGoogle}
+          error={authError}
+          errorDomain={authErrorDomain}
+        />
       </>
     );
   }
@@ -282,15 +289,18 @@ function FamilyFinanceApp() {
       {/* Main Content */}
       <main className="lg:pl-64 pb-24 lg:pb-12">
         <div className="max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-6">
-          {toastAlert && (
+          {(appError || toastAlert) && (
             <div className="mb-5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 px-4 py-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-xs font-semibold text-amber-950 dark:text-amber-100">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>{toastAlert}</span>
+                <span>{appError || toastAlert}</span>
               </div>
               <button
                 type="button"
-                onClick={() => setToastAlert(null)}
+                onClick={() => {
+                  setToastAlert(null);
+                  clearAppError();
+                }}
                 aria-label="Tutup"
                 className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-amber-800 dark:text-amber-200"
               >

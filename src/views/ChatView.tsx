@@ -39,6 +39,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [showAmountInput, setShowAmountInput] = useState(false);
   const [amountDisplay, setAmountDisplay] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -51,11 +52,18 @@ export const ChatView: React.FC<ChatViewProps> = ({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [visibleMessages.length]);
 
+  useEffect(() => {
+    if (family.memberLabels.length > 0 && !family.memberLabels.includes(senderRole)) {
+      setSenderRole(family.memberLabels[0]);
+    }
+  }, [family.memberLabels, senderRole]);
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = text.trim();
     if (!clean || sending) return;
     setSending(true);
+    setSendError(null);
     try {
       await onSendMessage({
         text: clean,
@@ -66,6 +74,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
       setText('');
       setAmountDisplay('');
       setShowAmountInput(false);
+    } catch {
+      setSendError('Pesan gagal terkirim. Periksa koneksi internet Anda.');
     } finally {
       setSending(false);
     }
@@ -260,6 +270,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
               </div>
             )}
           </div>
+
+          {sendError && (
+            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {sendError}
+            </p>
+          )}
 
           <div className="flex items-center gap-2">
             <input

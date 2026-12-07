@@ -41,12 +41,36 @@ jobs:
           npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
 
-      - name: Setup Capacitor Android & sync assets
+      - name: Setup Capacitor Android & Firebase config
         run: |
-          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/core@^8.0.0 @capacitor/cli@^8.0.0 @capacitor/android@^8.0.0
+          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/cli@^8.0.0 @capacitor/android@^8.0.0
           if [ ! -d "android" ]; then
             npx cap add android
           fi
+          node -e '
+            const fs = require("fs");
+            const varsPath = "android/variables.gradle";
+            if (fs.existsSync(varsPath)) {
+              let content = fs.readFileSync(varsPath, "utf8");
+              if (!content.includes("rgcfaIncludeGoogle")) {
+                content = content.replace("ext {", "ext {\n    rgcfaIncludeGoogle = true");
+                fs.writeFileSync(varsPath, content);
+              }
+            }
+            const cfg = JSON.parse(fs.readFileSync("firebase-applet-config.json", "utf8"));
+            fs.mkdirSync("android/app/src/main/res/values", { recursive: true });
+            const xml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="default_web_client_id" translatable="false">${cfg.oAuthClientId}</string>
+    <string name="google_api_key" translatable="false">${cfg.apiKey}</string>
+    <string name="google_crash_reporting_api_key" translatable="false">${cfg.apiKey}</string>
+    <string name="google_app_id" translatable="false">${cfg.appId}</string>
+    <string name="project_id" translatable="false">${cfg.projectId}</string>
+    <string name="gcm_defaultSenderId" translatable="false">${cfg.messagingSenderId}</string>
+    <string name="google_storage_bucket" translatable="false">${cfg.storageBucket}</string>
+</resources>\n`;
+            fs.writeFileSync("android/app/src/main/res/values/googleservices.xml", xml);
+          '
           npx --yes @capacitor/assets generate --android --assetPath .github/android-assets || true
           npx cap sync android
 
@@ -55,6 +79,15 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+
+      - name: Print Signing SHA-1 for Firebase Android Setup
+        run: |
+          if [ -f "$HOME/.android/debug.keystore" ]; then
+            SHA1=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android 2>/dev/null | grep "SHA1:" | awk '{print $2}')
+            echo "### SakuRumah Android APK Info" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Package Name: \`id.sakurumah.keuangan\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Debug SHA-1: \`$SHA1\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Copy APK artifact
         run: |

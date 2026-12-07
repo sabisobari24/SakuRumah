@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
+  browserPopupRedirectResolver,
+  GoogleAuthProvider,
   User,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
@@ -85,6 +90,8 @@ export function useFamilyFinance() {
   const [authReady, setAuthReady] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authErrorDomain, setAuthErrorDomain] = useState<string | null>(null);
+  const [appError, setAppError] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [family, setFamily] = useState<Family | null>(null);
@@ -112,7 +119,6 @@ export function useFamilyFinance() {
       }
 
       setLoadingData(true);
-      const userPath = `users/${currentUser.uid}`;
       try {
         const userSnap = await getDoc(doc(db, 'users', currentUser.uid));
         if (!userSnap.exists()) {
@@ -150,7 +156,7 @@ export function useFamilyFinance() {
           await batch.commit();
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, userPath);
+        setAppError(err instanceof Error ? err.message : 'Gagal menyiapkan profil keluarga.');
       } finally {
         setLoadingData(false);
       }
@@ -274,16 +280,78 @@ export function useFamilyFinance() {
 
   const loginWithGoogle = useCallback(async () => {
     setAuthError(null);
+    setAuthErrorDomain(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      if (Capacitor.isNativePlatform()) {
+        const result = await FirebaseAuthentication.signInWithGoogle({
+          skipNativeAuth: true,
+        });
+        const idToken = result.credential?.idToken;
+        if (!idToken) {
+          throw new Error('Token akun Google tidak diterima dari perangkat Android.');
+        }
+        const credential = GoogleAuthProvider.credential(idToken);
+        await signInWithCredential(auth, credential);
+        return;
+      }
+
+      await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'Gagal masuk dengan akun Google.'
-      );
+      const code = (err as { code?: string })?.code ?? '';
+      const rawMessage = err instanceof Error ? err.message : String(err ?? '');
+      const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+
+      if (code === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
+        setAuthErrorDomain(currentHost || null);
+        setAuthError(
+          `Domain "${currentHost || 'aplikasi ini'}" belum diizinkan di Firebase Authentication. Tambahkan domain ini di Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+        return;
+      }
+
+      if (
+        code === 'auth/popup-blocked' ||
+        rawMessage.includes('auth/popup-blocked')
+      ) {
+        setAuthError(
+          'Pop-up login Google diblokir oleh browser. Izinkan pop-up untuk situs ini lalu coba masuk lagi.'
+        );
+        return;
+      }
+
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        rawMessage.includes('canceled') ||
+        rawMessage.includes('cancelled')
+      ) {
+        setAuthError('Proses masuk dengan Google dibatalkan.');
+        return;
+      }
+
+      if (
+        rawMessage.includes('10:') ||
+        rawMessage.toLowerCase().includes('developer error') ||
+        rawMessage.toLowerCase().includes('no credentials available')
+      ) {
+        setAuthError(
+          'Login Android memerlukan pendaftaran aplikasi Android (id.sakurumah.keuangan) beserta SHA-1 build di Firebase Console.'
+        );
+        return;
+      }
+
+      setAuthError(rawMessage || 'Gagal masuk dengan akun Google.');
     }
   }, []);
 
   const logout = useCallback(async () => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await FirebaseAuthentication.signOut();
+      } catch {
+        // Ignore native signOut cleanup failures
+      }
+    }
     await signOut(auth);
   }, []);
 
@@ -748,6 +816,9 @@ export function useFamilyFinance() {
     authReady,
     loadingData,
     authError,
+    authErrorDomain,
+    appError,
+    clearAppError: () => setAppError(null),
     profile,
     family,
     transactions,

@@ -54,16 +54,33 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
   const [note, setNote] = useState('');
   const [goalId, setGoalId] = useState(initialGoalId);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const categoryOptions = useMemo(() => {
-    if (type === 'income') return INCOME_CATEGORIES;
-    if (type === 'expense') return EXPENSE_CATEGORIES.map((c) => c.name);
-    if (type === 'saving') return SAVING_CATEGORIES;
-    return INVESTMENT_CATEGORIES;
-  }, [type]);
+    const base =
+      type === 'income'
+        ? INCOME_CATEGORIES
+        : type === 'expense'
+          ? EXPENSE_CATEGORIES.map((c) => c.name)
+          : type === 'saving'
+            ? SAVING_CATEGORIES
+            : INVESTMENT_CATEGORIES;
+    if (category && !base.includes(category)) {
+      return [category, ...base];
+    }
+    return base;
+  }, [type, category]);
+
+  const memberOptions = useMemo(() => {
+    if (memberName && !memberLabels.includes(memberName)) {
+      return [memberName, ...memberLabels];
+    }
+    return memberLabels;
+  }, [memberLabels, memberName]);
 
   useEffect(() => {
     if (!isOpen) return;
+    setFormError(null);
     if (editingTx) {
       setType(editingTx.type);
       setAmountDisplay(formatNumberInput(String(editingTx.amount)));
@@ -146,6 +163,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
     e.preventDefault();
     if (numericAmount <= 0 || !category.trim()) return;
     setSaving(true);
+    setFormError(null);
     try {
       await onSave(
         {
@@ -161,6 +179,8 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
         editingTx ?? undefined
       );
       onClose();
+    } catch {
+      setFormError('Gagal menyimpan transaksi. Periksa koneksi internet lalu coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -169,9 +189,12 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
   const handleDeleteClick = async () => {
     if (!editingTx || !onDelete) return;
     setSaving(true);
+    setFormError(null);
     try {
       await onDelete(editingTx);
       onClose();
+    } catch {
+      setFormError('Gagal menghapus transaksi. Silakan coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -322,7 +345,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
                 onChange={(e) => setMemberName(e.target.value)}
                 className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
               >
-                {memberLabels.map((m) => (
+                {memberOptions.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
@@ -361,6 +384,12 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
               className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
             />
           </div>
+
+          {formError && (
+            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-200">
+              {formError}
+            </div>
+          )}
 
           {/* Actions */}
           <div className="flex items-center gap-3 pt-2">
