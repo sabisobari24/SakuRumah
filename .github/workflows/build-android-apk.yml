@@ -59,17 +59,19 @@ jobs:
             }
             const cfg = JSON.parse(fs.readFileSync("firebase-applet-config.json", "utf8"));
             fs.mkdirSync("android/app/src/main/res/values", { recursive: true });
-            const xml = `<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="default_web_client_id" translatable="false">${cfg.oAuthClientId}</string>
-    <string name="google_api_key" translatable="false">${cfg.apiKey}</string>
-    <string name="google_crash_reporting_api_key" translatable="false">${cfg.apiKey}</string>
-    <string name="google_app_id" translatable="false">${cfg.appId}</string>
-    <string name="project_id" translatable="false">${cfg.projectId}</string>
-    <string name="gcm_defaultSenderId" translatable="false">${cfg.messagingSenderId}</string>
-    <string name="google_storage_bucket" translatable="false">${cfg.storageBucket}</string>
-</resources>\n`;
-            fs.writeFileSync("android/app/src/main/res/values/googleservices.xml", xml);
+            const xmlLines = [
+              "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+              "<resources>",
+              `    <string name="default_web_client_id" translatable="false">${cfg.oAuthClientId}</string>`,
+              `    <string name="google_api_key" translatable="false">${cfg.apiKey}</string>`,
+              `    <string name="google_crash_reporting_api_key" translatable="false">${cfg.apiKey}</string>`,
+              `    <string name="google_app_id" translatable="false">${cfg.appId}</string>`,
+              `    <string name="project_id" translatable="false">${cfg.projectId}</string>`,
+              `    <string name="gcm_defaultSenderId" translatable="false">${cfg.messagingSenderId}</string>`,
+              `    <string name="google_storage_bucket" translatable="false">${cfg.storageBucket}</string>`,
+              "</resources>",
+            ];
+            fs.writeFileSync("android/app/src/main/res/values/googleservices.xml", xmlLines.join("\n") + "\n");
           '
           npx --yes @capacitor/assets generate --android --assetPath .github/android-assets || true
           npx cap sync android
