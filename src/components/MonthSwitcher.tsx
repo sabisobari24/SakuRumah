@@ -5,14 +5,18 @@ import { formatMonthLabel, shiftMonthKey } from '../lib/formatters';
 interface MonthSwitcherProps {
   selectedMonth: string;
   onChangeMonth: (nextMonth: string) => void;
+  className?: string;
 }
 
 export const MonthSwitcher: React.FC<MonthSwitcherProps> = ({
   selectedMonth,
   onChangeMonth,
+  className = '',
 }) => {
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-1 shadow-xs max-w-full">
+    <div
+      className={`inline-flex items-center justify-between gap-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-1 shadow-xs max-w-full ${className}`}
+    >
       <button
         type="button"
         onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, -1))}
@@ -22,9 +26,9 @@ export const MonthSwitcher: React.FC<MonthSwitcherProps> = ({
         <ChevronLeft className="w-4 h-4" />
       </button>
 
-      <label className="relative min-h-[40px] px-2.5 sm:px-3.5 rounded-xl hover:bg-blue-50/70 dark:hover:bg-slate-800/70 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors min-w-0">
+      <label className="relative flex-1 min-h-[40px] px-3 sm:px-4 rounded-xl hover:bg-blue-50/70 dark:hover:bg-slate-800/70 flex items-center justify-center gap-1.5 cursor-pointer transition-colors min-w-0 text-center">
         <Calendar className="w-3.5 h-3.5 text-[#005CE6] dark:text-sky-400 shrink-0" />
-        <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap truncate">
+        <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap truncate text-center">
           {formatMonthLabel(selectedMonth)}
         </span>
         <input

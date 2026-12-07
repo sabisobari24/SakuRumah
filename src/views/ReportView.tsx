@@ -83,17 +83,20 @@ export const ReportView: React.FC<ReportViewProps> = ({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
-            Laporan
-          </h1>
-          <div className="no-print">
-            <MonthSwitcher selectedMonth={selectedMonth} onChangeMonth={onChangeMonth} />
-          </div>
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white whitespace-nowrap text-center sm:text-left">
+          Laporan
+        </h1>
+
+        <div className="no-print flex justify-center">
+          <MonthSwitcher
+            selectedMonth={selectedMonth}
+            onChangeMonth={onChangeMonth}
+            className="min-w-[210px]"
+          />
         </div>
 
-        <div className="no-print flex items-center gap-2 shrink-0">
+        <div className="no-print flex items-center justify-center sm:justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={() => exportTransactionsCSV(transactions, selectedMonth, family.name)}

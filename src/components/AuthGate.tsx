@@ -186,7 +186,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onLogin, error, errorDomain 
         </motion.div>
       </main>
 
-      <footer className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 text-xs text-center text-slate-500 dark:text-slate-400">
         SakuRumah · Keuangan Keluarga
       </footer>
     </div>

@@ -149,23 +149,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* Month Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <MonthSwitcher selectedMonth={selectedMonth} onChangeMonth={onChangeMonth} />
-          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-            <Radio className="w-3.5 h-3.5 text-green-500 shrink-0" />
-            <span className="truncate">{family.name} · {syncTimeLabel}</span>
-          </p>
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <p className="inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 truncate order-2 sm:order-1">
+          <Radio className="w-3.5 h-3.5 text-green-500 shrink-0" />
+          <span className="truncate">{family.name} · {syncTimeLabel}</span>
+        </p>
+
+        <div className="flex justify-center order-1 sm:order-2">
+          <MonthSwitcher
+            selectedMonth={selectedMonth}
+            onChangeMonth={onChangeMonth}
+            className="min-w-[210px]"
+          />
         </div>
 
-        <button
-          type="button"
-          onClick={() => onOpenNewTx('expense')}
-          className="hidden sm:inline-flex items-center justify-center gap-2 min-h-[44px] rounded-2xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 text-white text-sm font-semibold px-5 py-2.5 shadow-sm transition-all whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Catat</span>
-        </button>
+        <div className="hidden sm:flex justify-end order-3">
+          <button
+            type="button"
+            onClick={() => onOpenNewTx('expense')}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-2xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 text-white text-sm font-semibold px-5 py-2.5 shadow-sm transition-all whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Catat</span>
+          </button>
+        </div>
       </div>
 
       {/* Starter Plan Prompt */}

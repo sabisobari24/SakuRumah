@@ -391,6 +391,12 @@ function FamilyFinanceApp() {
               />
             )}
           </motion.div>
+
+          {activeTab !== 'chat' && (
+            <footer className="mt-8 pt-2 text-center text-xs text-slate-500 dark:text-slate-400">
+              SakuRumah · Keuangan Keluarga
+            </footer>
+          )}
         </div>
       </main>
 
