@@ -1,12 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircle, Radio, Send, Trash2 } from 'lucide-react';
+import {
+  MessageCircle,
+  PiggyBank,
+  Radio,
+  Send,
+  ShoppingBag,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
 import { NewMessageInput } from '../hooks/useFamilyFinance';
+import { getMemberVisual } from '../lib/categoryIcons';
 import { formatIDR, formatNumberInput, parseNumberInput } from '../lib/formatters';
 import { CHAT_TOPIC_LABELS, ChatTopic, Family, FamilyMessage } from '../types/finance';
 
 interface ChatViewProps {
   family: Family;
   currentUid: string;
+  preferredMemberRole?: string;
   messages: FamilyMessage[];
   onSendMessage: (input: NewMessageInput) => Promise<void>;
   onDeleteMessage: (messageId: string) => Promise<void>;
@@ -28,13 +38,18 @@ const QUICK_STARTERS: { label: string; text: string; topic: ChatTopic }[] = [
 export const ChatView: React.FC<ChatViewProps> = ({
   family,
   currentUid,
+  preferredMemberRole,
   messages,
   onSendMessage,
   onDeleteMessage,
 }) => {
   const [topicFilter, setTopicFilter] = useState<'all' | ChatTopic>('all');
   const [topic, setTopic] = useState<ChatTopic>('umum');
-  const [senderRole, setSenderRole] = useState(family.memberLabels[0] || 'Keluarga');
+  const [senderRole, setSenderRole] = useState(
+    preferredMemberRole && family.memberLabels.includes(preferredMemberRole)
+      ? preferredMemberRole
+      : family.memberLabels[0] || 'Ayah'
+  );
   const [text, setText] = useState('');
   const [showAmountInput, setShowAmountInput] = useState(false);
   const [amountDisplay, setAmountDisplay] = useState('');
@@ -53,10 +68,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
   }, [visibleMessages.length]);
 
   useEffect(() => {
-    if (family.memberLabels.length > 0 && !family.memberLabels.includes(senderRole)) {
-      setSenderRole(family.memberLabels[0]);
+    if (preferredMemberRole && family.memberLabels.includes(preferredMemberRole)) {
+      setSenderRole(preferredMemberRole);
+      return;
     }
-  }, [family.memberLabels, senderRole]);
+    setSenderRole((prev) =>
+      family.memberLabels.length > 0 && !family.memberLabels.includes(prev)
+        ? family.memberLabels[0]
+        : prev
+    );
+  }, [family.memberLabels, preferredMemberRole]);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -218,31 +239,60 @@ export const ChatView: React.FC<ChatViewProps> = ({
           className="border-t border-slate-100 dark:border-slate-800 p-3 sm:p-4 space-y-2.5 bg-white/95 dark:bg-slate-900/95 rounded-b-3xl"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={senderRole}
-              onChange={(e) => setSenderRole(e.target.value)}
+            <div
+              role="group"
               aria-label="Peran pengirim"
-              className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-950 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-[#005CE6]"
+              className="flex items-center gap-1 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-950 overflow-x-auto no-scrollbar max-w-full"
             >
-              {family.memberLabels.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+              {family.memberLabels.map((m) => {
+                const mVis = getMemberVisual(m);
+                const MIcon = mVis.icon;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setSenderRole(m)}
+                    className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                      senderRole === m
+                        ? `bg-gradient-to-r ${mVis.activeBgClass} text-white shadow-sm`
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <MIcon className="w-3.5 h-3.5" />
+                    <span>{m}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-            <select
-              value={topic}
-              onChange={(e) => setTopic(e.target.value as ChatTopic)}
+            <div
+              role="group"
               aria-label="Topik chat"
-              className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-950 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-[#005CE6]"
+              className="flex items-center gap-1 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-950 overflow-x-auto no-scrollbar max-w-full"
             >
-              {(['umum', 'belanja', 'anggaran', 'tabungan'] as ChatTopic[]).map((t) => (
-                <option key={t} value={t}>
-                  {CHAT_TOPIC_LABELS[t]}
-                </option>
+              {(
+                [
+                  { id: 'umum', Icon: MessageCircle },
+                  { id: 'belanja', Icon: ShoppingBag },
+                  { id: 'anggaran', Icon: Wallet },
+                  { id: 'tabungan', Icon: PiggyBank },
+                ] as const
+              ).map(({ id, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTopic(id)}
+                  className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                    topic === id
+                      ? 'bg-white dark:bg-slate-800 text-[#0052CC] dark:text-sky-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{CHAT_TOPIC_LABELS[id]}</span>
+                </button>
               ))}
-            </select>
+            </div>
 
             <button
               type="button"

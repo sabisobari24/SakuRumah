@@ -58,6 +58,8 @@ function FamilyFinanceApp() {
     saveGoal,
     deleteGoal,
     updateFamilySettings,
+    updateFamilyMemberLabels,
+    updateUserMemberRole,
     updateReminderPreferences,
     applyStarterPlan,
     createInviteCode,
@@ -371,6 +373,7 @@ function FamilyFinanceApp() {
               <ChatView
                 family={family}
                 currentUid={user.uid}
+                preferredMemberRole={profile?.memberRole}
                 messages={messages}
                 onSendMessage={sendFamilyMessage}
                 onDeleteMessage={deleteFamilyMessage}
@@ -385,6 +388,8 @@ function FamilyFinanceApp() {
                 darkMode={darkMode}
                 onToggleDarkMode={() => setDarkMode((d) => !d)}
                 onUpdateFamily={updateFamilySettings}
+                onUpdateMemberLabels={updateFamilyMemberLabels}
+                onUpdateUserMemberRole={updateUserMemberRole}
                 onCreateInviteCode={createInviteCode}
                 onJoinFamilyByCode={joinFamilyByCode}
                 onLogout={logout}
@@ -455,6 +460,7 @@ function FamilyFinanceApp() {
         initialType={sheetInitialType}
         initialGoalId={sheetGoalId}
         memberLabels={family.memberLabels}
+        preferredMemberRole={profile?.memberRole}
         goals={goals}
         budgetStatuses={budgetStatuses}
       />

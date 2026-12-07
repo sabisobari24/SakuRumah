@@ -6,10 +6,14 @@ import {
   CheckCircle2,
   Pencil,
   Plus,
+  ShieldCheck,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
+import { InteractiveCategoryPicker } from '../components/InteractiveSelect';
 import { NewBudgetInput } from '../hooks/useFamilyFinance';
+import { getCategoryVisual } from '../lib/categoryIcons';
 import { formatIDR, formatMonthLabel, formatNumberInput, parseNumberInput } from '../lib/formatters';
 import {
   getNotificationPermissionStatus,
@@ -270,23 +274,33 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   ? 'text-amber-600 dark:text-amber-400'
                   : 'text-green-600 dark:text-green-400';
 
+            const catVisual = getCategoryVisual(budget.category);
+            const CatIcon = catVisual.icon;
+
             return (
               <div
                 key={budget.id}
                 className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 space-y-3 min-w-0"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-                      {budget.category}
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                      <span>{budget.group === 'needs' ? 'Kebutuhan' : 'Keinginan'}</span>
-                      <span aria-hidden="true"> · </span>
-                      <span>Alarm {budget.alertThreshold}%</span>
-                      <span aria-hidden="true"> · </span>
-                      <span className={`font-bold ${statusColor}`}>{statusText}</span>
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${catVisual.bgClass} ${catVisual.textClass}`}
+                    >
+                      <CatIcon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                        {budget.category}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        <span>{budget.group === 'needs' ? 'Kebutuhan' : 'Keinginan'}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span>Alarm {budget.alertThreshold}%</span>
+                        <span aria-hidden="true"> · </span>
+                        <span className={`font-bold ${statusColor}`}>{statusText}</span>
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
@@ -363,27 +377,16 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Kategori
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => {
-                    const nextCat = e.target.value;
-                    setCategory(nextCat);
-                    const found = EXPENSE_CATEGORIES.find((c) => c.name === nextCat);
-                    if (found) setGroup(found.group);
-                  }}
-                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white"
-                >
-                  {EXPENSE_CATEGORIES.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <InteractiveCategoryPicker
+                label="Kategori"
+                value={category}
+                options={EXPENSE_CATEGORIES.map((c) => c.name)}
+                onChange={(nextCat) => {
+                  setCategory(nextCat);
+                  const found = EXPENSE_CATEGORIES.find((c) => c.name === nextCat);
+                  if (found) setGroup(found.group);
+                }}
+              />
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -395,29 +398,52 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   value={limitDisplay}
                   onChange={(e) => setLimitDisplay(formatNumberInput(e.target.value))}
                   required
-                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-mono text-base font-bold text-slate-900 dark:text-white"
+                  className="w-full min-h-[44px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 font-mono text-base font-bold text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                    Kelompok
+                    Kelompok Anggaran
                   </label>
-                  <select
-                    value={group}
-                    onChange={(e) => setGroup(e.target.value as BudgetGroup)}
-                    className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white"
-                  >
-                    <option value="needs">Kebutuhan</option>
-                    <option value="wants">Keinginan</option>
-                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGroup('needs')}
+                      className={`min-h-[44px] rounded-xl border px-3 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all ${
+                        group === 'needs'
+                          ? 'border-[#005CE6] bg-blue-50/70 dark:bg-blue-950/40 text-[#0052CC] dark:text-sky-300'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <ShieldCheck className="w-4 h-4 shrink-0" />
+                      <span>Kebutuhan</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGroup('wants')}
+                      className={`min-h-[44px] rounded-xl border px-3 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all ${
+                        group === 'wants'
+                          ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <Sparkles className="w-4 h-4 shrink-0" />
+                      <span>Keinginan</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                    Alarm ({alertThreshold}%)
-                  </label>
+                  <div className="flex items-center justify-between text-xs">
+                    <label className="font-medium text-slate-600 dark:text-slate-400">
+                      Batas Pengingat
+                    </label>
+                    <span className="font-mono font-bold text-[#005CE6] dark:text-sky-400">
+                      {alertThreshold}%
+                    </span>
+                  </div>
                   <input
                     type="range"
                     min={50}
@@ -425,7 +451,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     step={5}
                     value={alertThreshold}
                     onChange={(e) => setAlertThreshold(Number(e.target.value))}
-                    className="w-full h-11 accent-[#005CE6]"
+                    className="w-full h-9 accent-[#005CE6]"
                   />
                 </div>
               </div>

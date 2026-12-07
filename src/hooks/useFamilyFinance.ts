@@ -11,10 +11,12 @@ import {
   signOut,
 } from 'firebase/auth';
 import {
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
   getDoc,
+  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -37,6 +39,7 @@ import {
   Budget,
   BudgetGroup,
   ChatTopic,
+  DEFAULT_MEMBER_LABELS,
   Family,
   FamilyInvite,
   FamilyMessage,
@@ -132,6 +135,7 @@ export function useFamilyFinance() {
             displayName: safeDisplayName,
             email: safeEmail,
             familyId,
+            memberRole: DEFAULT_MEMBER_LABELS[0],
             reminderEnabled: true,
             reminderTime: '20:00',
             createdAt: serverTimestamp(),
@@ -143,7 +147,7 @@ export function useFamilyFinance() {
             name: 'Keluarga Harmoni',
             ownerId: currentUser.uid,
             memberUids: [currentUser.uid],
-            memberLabels: ['Ayah', 'Ibu', 'Anak', 'Bersama'],
+            memberLabels: DEFAULT_MEMBER_LABELS,
             monthlyIncomeTarget: 12000000,
             needsRatio: 50,
             wantsRatio: 30,
@@ -186,6 +190,13 @@ export function useFamilyFinance() {
 
   useEffect(() => {
     if (!authReady || !user || !familyId) return;
+
+    setFamily(null);
+    setTransactions([]);
+    setBudgets([]);
+    setGoals([]);
+    setMessages([]);
+    setActiveInvite(null);
 
     const familyPath = `families/${familyId}`;
     const unsubFamily = onSnapshot(
@@ -262,7 +273,17 @@ export function useFamilyFinance() {
     const unsubMessages = onSnapshot(
       msgQuery,
       (snap) => {
-        setMessages(snap.docs.map((d) => d.data() as FamilyMessage).reverse());
+        const getTimeMs = (val: unknown): number => {
+          if (val && typeof (val as { toMillis?: () => number }).toMillis === 'function') {
+            return (val as { toMillis: () => number }).toMillis();
+          }
+          if (val instanceof Date) return val.getTime();
+          return Date.now();
+        };
+        const sorted = snap.docs
+          .map((d) => d.data() as FamilyMessage)
+          .sort((a, b) => getTimeMs(a.createdAt) - getTimeMs(b.createdAt));
+        setMessages(sorted);
         setLastSyncedAt(new Date());
       },
       (err) => handleFirestoreError(err, OperationType.LIST, msgPath)
@@ -413,7 +434,7 @@ export function useFamilyFinance() {
           const targetGoal = goals.find((g) => g.id === input.goalId);
           if (targetGoal) {
             batch.update(doc(db, 'families', familyId, 'goals', input.goalId), {
-              currentAmount: targetGoal.currentAmount + safeAmount,
+              currentAmount: increment(safeAmount),
               updatedAt: serverTimestamp(),
             });
           }
@@ -645,10 +666,17 @@ export function useFamilyFinance() {
     }) => {
       if (!user || !familyId) return;
       const path = `families/${familyId}`;
+      const cleanLabels = Array.from(
+        new Set(
+          updates.memberLabels
+            .map((m) => m.trim().slice(0, 30))
+            .filter(Boolean)
+        )
+      ).slice(0, 10);
       try {
         await updateDoc(doc(db, 'families', familyId), {
           name: updates.name.slice(0, 80),
-          memberLabels: updates.memberLabels.slice(0, 10),
+          memberLabels: cleanLabels.length > 0 ? cleanLabels : DEFAULT_MEMBER_LABELS,
           monthlyIncomeTarget: Math.max(0, Math.round(updates.monthlyIncomeTarget)),
           needsRatio: updates.needsRatio,
           wantsRatio: updates.wantsRatio,
@@ -660,6 +688,48 @@ export function useFamilyFinance() {
       }
     },
     [user, familyId]
+  );
+
+  const updateFamilyMemberLabels = useCallback(
+    async (memberLabels: string[]) => {
+      if (!user || !familyId) return;
+      const path = `families/${familyId}`;
+      const cleanLabels = Array.from(
+        new Set(
+          memberLabels
+            .map((m) => m.trim().slice(0, 30))
+            .filter(Boolean)
+        )
+      ).slice(0, 10);
+      if (cleanLabels.length === 0) return;
+      try {
+        await updateDoc(doc(db, 'families', familyId), {
+          memberLabels: cleanLabels,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+    },
+    [user, familyId]
+  );
+
+  const updateUserMemberRole = useCallback(
+    async (memberRole: string) => {
+      if (!user) return;
+      const cleanRole = memberRole.trim().slice(0, 40);
+      if (!cleanRole) return;
+      const path = `users/${user.uid}`;
+      try {
+        await updateDoc(doc(db, 'users', user.uid), {
+          memberRole: cleanRole,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+    },
+    [user]
   );
 
   const updateReminderPreferences = useCallback(
@@ -762,15 +832,22 @@ export function useFamilyFinance() {
         if (invite.familyId === familyId) {
           return { ok: false, message: 'Akun Anda sudah terhubung di keluarga ini.' };
         }
-        const targetFamSnap = await getDoc(doc(db, 'families', invite.familyId));
-        const existingMembers: string[] = targetFamSnap.exists()
-          ? ((targetFamSnap.data() as Family).memberUids ?? [])
-          : [];
+        // Check whether user is already in target family's memberUids (allowed only if already a member)
+        let alreadyInMemberUids = false;
+        try {
+          const targetFamSnap = await getDoc(doc(db, 'families', invite.familyId));
+          if (targetFamSnap.exists()) {
+            const existingMembers = (targetFamSnap.data() as Family).memberUids ?? [];
+            alreadyInMemberUids = existingMembers.includes(user.uid);
+          }
+        } catch {
+          alreadyInMemberUids = false;
+        }
 
         const batch = writeBatch(db);
-        if (!existingMembers.includes(user.uid) && targetFamSnap.exists()) {
+        if (!alreadyInMemberUids) {
           batch.update(doc(db, 'families', invite.familyId), {
-            memberUids: [...existingMembers, user.uid],
+            memberUids: arrayUnion(user.uid),
             lastInviteCode: code,
             updatedAt: serverTimestamp(),
           });
@@ -863,6 +940,8 @@ export function useFamilyFinance() {
     saveGoal,
     deleteGoal,
     updateFamilySettings,
+    updateFamilyMemberLabels,
+    updateUserMemberRole,
     updateReminderPreferences,
     applyStarterPlan,
     createInviteCode,

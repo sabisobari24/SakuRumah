@@ -433,10 +433,28 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 sm:col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                    Instrumen
+                    Instrumen / Sumber Bank
                   </label>
+                  <div className="flex flex-wrap gap-1.5 pb-1">
+                    {['Bank BRI', 'Bank Mandiri', 'Bank DKI', 'Bank BTN', 'Bank BSI', 'Reksa Dana', 'Emas'].map(
+                      (preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setInstrument(preset)}
+                          className={`min-h-[34px] px-2.5 rounded-xl border text-[11px] font-semibold transition-all ${
+                            instrument === preset
+                              ? 'border-[#005CE6] bg-blue-50/80 dark:bg-blue-950/50 text-[#0052CC] dark:text-sky-300'
+                              : 'border-slate-200 dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-950 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      )
+                    )}
+                  </div>
                   <input
                     type="text"
                     maxLength={60}
@@ -445,7 +463,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                     className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white"
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 sm:col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                     Tanggal Target
                   </label>

@@ -7,11 +7,14 @@ export interface UserProfile {
   displayName: string;
   email: string;
   familyId: string;
+  memberRole?: string;
   reminderEnabled: boolean;
   reminderTime: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export const DEFAULT_MEMBER_LABELS = ['Ayah', 'Ibu', 'Anak', 'Lainnya'];
 
 export interface Family {
   id: string;
@@ -194,16 +197,65 @@ export const INVESTMENT_CATEGORIES = [
   'Deposito Berjangka',
 ];
 
-export const ACCOUNTS = [
-  'BCA',
-  'Mandiri',
+export const ACCOUNTS: string[] = [
   'BRI',
-  'BNI',
+  'Mandiri',
+  'DKI',
+  'BTN',
   'BSI',
-  'Tunai',
-  'Dompet Digital',
-  'Bibit / Bareksa',
 ];
+
+export interface BankMeta {
+  code: string;
+  fullName: string;
+  tagline: string;
+  accentBg: string;
+  accentBorder: string;
+  accentText: string;
+}
+
+export const BANK_METADATA: Record<string, BankMeta> = {
+  BRI: {
+    code: 'BRI',
+    fullName: 'Bank BRI',
+    tagline: 'Rakyat Indonesia',
+    accentBg: 'bg-blue-50/80 dark:bg-blue-950/40',
+    accentBorder: 'border-[#00529C] dark:border-sky-400',
+    accentText: 'text-[#00529C] dark:text-sky-300',
+  },
+  Mandiri: {
+    code: 'Mandiri',
+    fullName: 'Bank Mandiri',
+    tagline: 'Livin & Giro',
+    accentBg: 'bg-amber-50/80 dark:bg-amber-950/30',
+    accentBorder: 'border-[#003D79] dark:border-amber-400',
+    accentText: 'text-[#003D79] dark:text-amber-300',
+  },
+  DKI: {
+    code: 'DKI',
+    fullName: 'Bank DKI',
+    tagline: 'JakOne Mobile',
+    accentBg: 'bg-rose-50/80 dark:bg-rose-950/30',
+    accentBorder: 'border-[#D9232E] dark:border-rose-400',
+    accentText: 'text-[#D9232E] dark:text-rose-300',
+  },
+  BTN: {
+    code: 'BTN',
+    fullName: 'Bank BTN',
+    tagline: 'Tabungan Negara',
+    accentBg: 'bg-orange-50/80 dark:bg-orange-950/30',
+    accentBorder: 'border-[#005596] dark:border-orange-400',
+    accentText: 'text-[#005596] dark:text-orange-300',
+  },
+  BSI: {
+    code: 'BSI',
+    fullName: 'Bank BSI',
+    tagline: 'Syariah Indonesia',
+    accentBg: 'bg-teal-50/80 dark:bg-teal-950/30',
+    accentBorder: 'border-[#00A39D] dark:border-teal-400',
+    accentText: 'text-[#008C87] dark:text-teal-300',
+  },
+};
 
 export const TYPE_LABELS: Record<TransactionType, string> = {
   income: 'Pendapatan',

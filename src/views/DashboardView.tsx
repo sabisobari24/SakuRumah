@@ -11,6 +11,7 @@ import {
   Vault,
 } from 'lucide-react';
 import { MonthSwitcher } from '../components/MonthSwitcher';
+import { getCategoryVisual, getMemberVisual } from '../lib/categoryIcons';
 import {
   formatCompactIDR,
   formatDateID,
@@ -113,31 +114,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   };
 
-  const renderTypeIcon = (type: TransactionType) => {
-    if (type === 'income') {
-      return (
-        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-green-100 dark:bg-green-950/70 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
-          <ArrowDownLeft className="w-5 h-5" />
-        </div>
-      );
-    }
-    if (type === 'expense') {
-      return (
-        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-          <ShoppingBag className="w-5 h-5" />
-        </div>
-      );
-    }
-    if (type === 'saving') {
-      return (
-        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-          <Vault className="w-5 h-5" />
-        </div>
-      );
-    }
+  const renderCategoryIcon = (category: string) => {
+    const visual = getCategoryVisual(category);
+    const Icon = visual.icon;
     return (
-      <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-blue-100 dark:bg-blue-950/70 text-[#005CE6] dark:text-sky-400 flex items-center justify-center shrink-0">
-        <Rocket className="w-5 h-5" />
+      <div
+        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 ${visual.bgClass} ${visual.textClass}`}
+      >
+        <Icon className="w-5 h-5" />
       </div>
     );
   };
@@ -152,7 +136,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
         <p className="inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 truncate order-2 sm:order-1">
           <Radio className="w-3.5 h-3.5 text-green-500 shrink-0" />
-          <span className="truncate">{family.name} · {syncTimeLabel}</span>
+          <span className="truncate">
+            {family.name} · {family.memberUids.length} akun · {syncTimeLabel}
+          </span>
         </p>
 
         <div className="flex justify-center order-1 sm:order-2">
@@ -440,19 +426,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               />
             </div>
 
-            <select
-              value={memberFilter}
-              onChange={(e) => setMemberFilter(e.target.value)}
+            <div
+              role="group"
               aria-label="Filter anggota"
-              className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-950 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none"
+              className="flex items-center gap-1 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-950 overflow-x-auto no-scrollbar max-w-full"
             >
-              <option value="all">Semua</option>
-              {family.memberLabels.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+              <button
+                type="button"
+                onClick={() => setMemberFilter('all')}
+                className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  memberFilter === 'all'
+                    ? 'bg-white dark:bg-slate-800 text-[#0052CC] dark:text-sky-300 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Semua
+              </button>
+              {family.memberLabels.map((m) => {
+                const mVis = getMemberVisual(m);
+                const MIcon = mVis.icon;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMemberFilter(m)}
+                    className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      memberFilter === m
+                        ? 'bg-white dark:bg-slate-800 text-[#0052CC] dark:text-sky-300 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <MIcon className="w-3.5 h-3.5" />
+                    <span>{m}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -507,7 +516,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="w-full py-3 px-2 -mx-2 rounded-2xl flex items-center justify-between gap-2.5 text-left hover:bg-[#F4F7FC] dark:hover:bg-slate-800/50 transition-colors min-h-[64px]"
                 >
                   <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    {renderTypeIcon(tx.type)}
+                    {renderCategoryIcon(tx.category)}
                     <div className="min-w-0">
                       <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                         {tx.category}

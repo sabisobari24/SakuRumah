@@ -1,6 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  Calendar,
+  CheckCircle2,
+  Rocket,
+  ShoppingBag,
+  Trash2,
+  Vault,
+  X,
+} from 'lucide-react';
+import { InteractiveCategoryPicker } from './InteractiveSelect';
 import { NewTransactionInput } from '../hooks/useFamilyFinance';
+import { BankLogoBadge, getMemberVisual } from '../lib/categoryIcons';
 import {
   formatIDR,
   formatNumberInput,
@@ -9,6 +21,7 @@ import {
 } from '../lib/formatters';
 import {
   ACCOUNTS,
+  BANK_METADATA,
   BudgetStatus,
   EXPENSE_CATEGORIES,
   Goal,
@@ -29,6 +42,7 @@ interface TransactionSheetProps {
   initialType?: TransactionType;
   initialGoalId?: string;
   memberLabels: string[];
+  preferredMemberRole?: string;
   goals: Goal[];
   budgetStatuses: BudgetStatus[];
 }
@@ -42,19 +56,26 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
   initialType = 'expense',
   initialGoalId = '',
   memberLabels,
+  preferredMemberRole,
   goals,
   budgetStatuses,
 }) => {
+  const defaultRole =
+    preferredMemberRole && memberLabels.includes(preferredMemberRole)
+      ? preferredMemberRole
+      : memberLabels[0] || 'Ayah';
+
   const [type, setType] = useState<TransactionType>(initialType);
   const [amountDisplay, setAmountDisplay] = useState('');
   const [category, setCategory] = useState('');
   const [date, setDate] = useState(getTodayISO());
-  const [memberName, setMemberName] = useState(memberLabels[0] || 'Ayah');
-  const [account, setAccount] = useState('BCA');
+  const [memberName, setMemberName] = useState(defaultRole);
+  const [account, setAccount] = useState(ACCOUNTS[0]);
   const [note, setNote] = useState('');
   const [goalId, setGoalId] = useState(initialGoalId);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const initializedForRef = useRef<string | null>(null);
 
   const categoryOptions = useMemo(() => {
     const base =
@@ -78,8 +99,22 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
     return memberLabels;
   }, [memberLabels, memberName]);
 
+  const bankOptions = useMemo(() => {
+    if (account && !ACCOUNTS.includes(account)) {
+      return [...ACCOUNTS, account];
+    }
+    return ACCOUNTS;
+  }, [account]);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      initializedForRef.current = null;
+      return;
+    }
+    const initKey = editingTx ? `edit:${editingTx.id}` : `new:${initialType}:${initialGoalId}`;
+    if (initializedForRef.current === initKey) return;
+    initializedForRef.current = initKey;
+
     setFormError(null);
     if (editingTx) {
       setType(editingTx.type);
@@ -87,7 +122,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
       setCategory(editingTx.category);
       setDate(editingTx.date);
       setMemberName(editingTx.memberName);
-      setAccount(editingTx.account);
+      setAccount(editingTx.account || ACCOUNTS[0]);
       setNote(editingTx.note);
       setGoalId(editingTx.goalId || '');
     } else {
@@ -104,12 +139,12 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
               : INVESTMENT_CATEGORIES;
       setCategory(defaultCats[0]);
       setDate(getTodayISO());
-      setMemberName(memberLabels[0] || 'Ayah');
-      setAccount(targetType === 'investment' ? 'Bibit / Bareksa' : 'BCA');
+      setMemberName(defaultRole);
+      setAccount(ACCOUNTS[0]);
       setNote('');
       setGoalId(initialGoalId || '');
     }
-  }, [isOpen, editingTx, initialType, initialGoalId, memberLabels]);
+  }, [isOpen, editingTx, initialType, initialGoalId, defaultRole]);
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType);
@@ -225,22 +260,33 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 sm:space-y-5">
-          {/* 4-Type Segmented Control */}
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-            {(['expense', 'income', 'saving', 'investment'] as TransactionType[]).map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => handleTypeChange(item)}
-                className={`min-h-[40px] rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 px-1 ${
-                  type === item
-                    ? 'bg-gradient-to-r from-[#0052CC] to-[#007BFF] text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {TYPE_LABELS[item]}
-              </button>
-            ))}
+          {/* 4-Type Segmented Control with Icons */}
+          <div className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
+            {(
+              [
+                { id: 'expense' as const, icon: ShoppingBag },
+                { id: 'income' as const, icon: ArrowDownLeft },
+                { id: 'saving' as const, icon: Vault },
+                { id: 'investment' as const, icon: Rocket },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleTypeChange(item.id)}
+                  className={`min-h-[44px] rounded-xl text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap shrink-0 px-1 inline-flex items-center justify-center gap-1 ${
+                    type === item.id
+                      ? 'bg-gradient-to-r from-[#0052CC] to-[#007BFF] text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0 hidden sm:block" />
+                  <span>{TYPE_LABELS[item.id]}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Amount Input */}
@@ -281,92 +327,158 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
             </div>
           )}
 
-          {/* Category & Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Kategori
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
-              >
-                {categoryOptions.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Tanggal
-              </label>
+          {/* Interactive Category Picker & Date */}
+          <InteractiveCategoryPicker
+            label="Kategori"
+            value={category}
+            options={categoryOptions}
+            onChange={setCategory}
+            showGroupSubtitle={type === 'expense'}
+          />
+
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+              Tanggal
+            </label>
+            <div className="relative flex items-center">
+              <Calendar className="w-4 h-4 text-[#005CE6] dark:text-sky-400 absolute left-3 pointer-events-none" />
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 required
-                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
+                className="w-full min-h-[44px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3 text-sm text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
               />
             </div>
           </div>
 
-          {/* Goal Linking (Saving / Investment only) */}
+          {/* Interactive Goal Linking (Saving / Investment only) */}
           {matchingGoals.length > 0 && (
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Masukkan ke Tujuan {type === 'saving' ? 'Tabungan' : 'Investasi'} (Opsional)
               </label>
-              <select
-                value={goalId}
-                onChange={(e) => setGoalId(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
-              >
-                <option value="">Tidak ditautkan ke tujuan khusus</option>
-                {matchingGoals.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.title} ({formatIDR(g.currentAmount)} / {formatIDR(g.targetAmount)})
-                  </option>
-                ))}
-              </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGoalId('')}
+                  className={`min-h-[44px] rounded-xl px-3 py-2 text-left text-xs font-semibold border transition-all ${
+                    goalId === ''
+                      ? 'border-[#005CE6] bg-blue-50/70 dark:bg-blue-950/40 text-[#0052CC] dark:text-sky-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Tanpa tujuan khusus
+                </button>
+                {matchingGoals.map((g) => {
+                  const selected = goalId === g.id;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setGoalId(g.id)}
+                      className={`min-h-[44px] rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-left border transition-all ${
+                        selected
+                          ? 'border-[#005CE6] bg-blue-50/70 dark:bg-blue-950/40 text-[#0052CC] dark:text-sky-300'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold truncate">{g.title}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                          {formatIDR(g.currentAmount)} / {formatIDR(g.targetAmount)}
+                        </p>
+                      </div>
+                      {selected && <CheckCircle2 className="w-4 h-4 shrink-0 text-[#005CE6]" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
-          {/* Member & Account */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Anggota Keluarga
-              </label>
-              <select
-                value={memberName}
-                onChange={(e) => setMemberName(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
-              >
-                {memberOptions.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+          {/* Interactive Member Role Selector (Synced with Family Member Settings) */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+              Anggota Keluarga
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {memberOptions.map((m) => {
+                const selected = memberName === m;
+                const mVis = getMemberVisual(m);
+                const MIcon = mVis.icon;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMemberName(m)}
+                    className={`min-h-[46px] px-3 py-2 rounded-2xl border flex items-center gap-2 text-left transition-all active:scale-[0.97] ${
+                      selected
+                        ? `border-transparent bg-gradient-to-r ${mVis.activeBgClass} text-white shadow-sm`
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-blue-300'
+                    }`}
+                  >
+                    <span
+                      className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+                        selected ? 'bg-white/20 text-white' : `${mVis.bgClass} ${mVis.textClass}`
+                      }`}
+                    >
+                      <MIcon className="w-4 h-4" />
+                    </span>
+                    <span className="text-xs font-bold truncate">{m}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Rekening / Dompet
-              </label>
-              <select
-                value={account}
-                onChange={(e) => setAccount(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
-              >
-                {ACCOUNTS.map((acc) => (
-                  <option key={acc} value={acc}>
-                    {acc}
-                  </option>
-                ))}
-              </select>
+          </div>
+
+          {/* Interactive Bank Source Selector (BRI, Mandiri, DKI, BTN, BSI) */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+              Sumber Nama Bank
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {bankOptions.map((bank) => {
+                const meta = BANK_METADATA[bank];
+                const selected = account === bank;
+                return (
+                  <button
+                    key={bank}
+                    type="button"
+                    onClick={() => setAccount(bank)}
+                    className={`min-h-[58px] px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left transition-all active:scale-[0.97] ${
+                      selected
+                        ? `${meta?.accentBorder || 'border-[#005CE6]'} ${meta?.accentBg || 'bg-blue-50/70 dark:bg-blue-950/40'} border-2 shadow-sm`
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-blue-300 dark:hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <BankLogoBadge bank={bank} size="md" />
+                      <div className="min-w-0">
+                        <p
+                          className={`text-xs font-extrabold truncate ${
+                            selected && meta
+                              ? meta.accentText
+                              : 'text-slate-900 dark:text-white'
+                          }`}
+                        >
+                          {meta ? meta.fullName : bank}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                          {meta ? meta.tagline : 'Rekening Sebelumnya'}
+                        </p>
+                      </div>
+                    </div>
+                    {selected && (
+                      <CheckCircle2
+                        className={`w-4 h-4 shrink-0 ${
+                          meta ? meta.accentText : 'text-[#005CE6]'
+                        }`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -380,7 +492,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
               maxLength={200}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Contoh: Belanja sayur / reksa dana"
+              placeholder="Contoh: Belanja sayur / cicilan rumah"
               className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-[#005CE6]"
             />
           </div>
