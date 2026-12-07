@@ -1,0 +1,11 @@
+{
+  "appId": "id.sakurumah.keuangan",
+  "appName": "SakuRumah",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#005CE6"
+  }
+}

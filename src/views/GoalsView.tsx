@@ -263,77 +263,110 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
         </div>
       )}
 
-      {/* Compact Investment Simulator */}
+      {/* Friendly Responsive Investment Simulator */}
       <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-            Simulasi Investasi
-          </h2>
-          <div className="text-left sm:text-right min-w-0">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Tahun ke-{simYears}</p>
-            <p className="font-mono text-xl sm:text-2xl font-bold text-[#0052CC] dark:text-sky-400 truncate tabular-nums">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              Simulasi Investasi
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+              Atur setoran dan lihat perkiraan dana keluarga berkembang
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-blue-100 dark:border-slate-800 px-4 py-3 sm:text-right min-w-0">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Estimasi tahun ke-{simYears}
+            </p>
+            <p className="font-display text-xl sm:text-2xl font-extrabold text-[#0052CC] dark:text-sky-400 truncate tabular-nums mt-0.5">
               {formatIDR(finalProjection.projectedValue)}
+            </p>
+            <p className="text-[11px] sm:text-xs text-green-600 dark:text-green-400 font-medium tabular-nums mt-0.5">
+              Untung +{formatCompactIDR(Math.max(0, finalProjection.projectedValue - finalProjection.contributed))} dari modal {formatCompactIDR(finalProjection.contributed)}
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Setoran/Bln: <strong className="font-mono">{formatCompactIDR(simMonthly)}</strong>
-            </label>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <label htmlFor="sim-monthly" className="font-medium text-slate-600 dark:text-slate-400">
+                Setoran tiap bulan
+              </label>
+              <span className="font-display font-bold text-slate-900 dark:text-white tabular-nums">
+                {formatCompactIDR(simMonthly)}
+              </span>
+            </div>
             <input
+              id="sim-monthly"
               type="range"
               min={250000}
               max={15000000}
               step={250000}
               value={simMonthly}
               onChange={(e) => setSimMonthly(Number(e.target.value))}
-              className="w-full accent-[#005CE6]"
+              className="w-full accent-[#005CE6] cursor-pointer"
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Return/Thn: <strong className="font-mono">{simReturn}%</strong>
-            </label>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <label htmlFor="sim-return" className="font-medium text-slate-600 dark:text-slate-400">
+                Perkiraan imbal hasil
+              </label>
+              <span className="font-display font-bold text-slate-900 dark:text-white tabular-nums">
+                {simReturn}% / tahun
+              </span>
+            </div>
             <input
+              id="sim-return"
               type="range"
               min={3}
               max={15}
               step={0.5}
               value={simReturn}
               onChange={(e) => setSimReturn(Number(e.target.value))}
-              className="w-full accent-[#005CE6]"
+              className="w-full accent-[#005CE6] cursor-pointer"
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Durasi: <strong className="font-mono">{simYears} Tahun</strong>
-            </label>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <label htmlFor="sim-years" className="font-medium text-slate-600 dark:text-slate-400">
+                Jangka waktu
+              </label>
+              <span className="font-display font-bold text-slate-900 dark:text-white tabular-nums">
+                {simYears} tahun
+              </span>
+            </div>
             <input
+              id="sim-years"
               type="range"
               min={1}
               max={15}
               step={1}
               value={simYears}
               onChange={(e) => setSimYears(Number(e.target.value))}
-              className="w-full accent-[#005CE6]"
+              className="w-full accent-[#005CE6] cursor-pointer"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3 pt-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3 pt-1">
           {projection.slice(1).map((pt) => (
             <div
               key={pt.year}
-              className="rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 p-3 space-y-1"
+              className="rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-1"
             >
-              <p className="text-[11px] font-semibold text-slate-500">Thn {pt.year}</p>
-              <p className="font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums truncate">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Tahun ke-{pt.year}
+              </p>
+              <p className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white tabular-nums truncate">
                 {formatCompactIDR(pt.projectedValue)}
               </p>
-              <p className="font-mono text-[11px] text-green-600 dark:text-green-400 tabular-nums truncate">
-                Modal {formatCompactIDR(pt.contributed)}
+              <p className="text-[11px] sm:text-xs font-medium text-green-600 dark:text-green-400 tabular-nums truncate">
+                Setoran {formatCompactIDR(pt.contributed)}
               </p>
             </div>
           ))}

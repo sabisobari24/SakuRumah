@@ -1,6 +1,6 @@
 # Panduan Build File `SakuRumah-debug.apk` via GitHub Actions
 
-Repository ini sudah dilengkapi workflow otomatis di **`.github/workflows/build-android-apk.yml`** dan konfigurasi **`capacitor.config.ts`** (`id.sakurumah.keuangan`).
+Repository ini sudah dilengkapi workflow otomatis di **`.github/workflows/build-android-apk.yml`** dan konfigurasi **`capacitor.config.json`** (`id.sakurumah.keuangan`).
 
 ## Cara Mendapatkan `.apk` lewat GitHub
 1. Push seluruh kode proyek ini ke repository GitHub Anda (`main` atau `master`).
