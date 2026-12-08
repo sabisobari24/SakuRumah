@@ -207,6 +207,10 @@ export function computePeriodSummary(
   const netCashflow = income - expense - totalSavedAndInvested;
   const savingRate = income > 0 ? (totalSavedAndInvested / income) * 100 : 0;
   const activeCount = Math.max(activeMonths.size, 1);
+  const baseDivisor = income > 0 ? income : Math.max(expense + totalSavedAndInvested, 1);
+  const needsActualPct = (needsSpent / baseDivisor) * 100;
+  const wantsActualPct = (wantsSpent / baseDivisor) * 100;
+  const savingInvestActualPct = (totalSavedAndInvested / baseDivisor) * 100;
 
   const expenseBreakdown = Array.from(expenseMap.entries())
     .map(([category, amount]) => ({
@@ -258,6 +262,9 @@ export function computePeriodSummary(
     avgMonthlyExpense: Math.round(expense / activeCount),
     needsSpent,
     wantsSpent,
+    needsActualPct,
+    wantsActualPct,
+    savingInvestActualPct,
     expenseBreakdown,
     incomeBreakdown,
     monthlySeries,
@@ -307,8 +314,58 @@ export function computeBudgetStatuses(
     .sort((a, b) => b.percentage - a.percentage);
 }
 
+export function computeOverallBudgetStatuses(
+  transactions: Transaction[],
+  budgets: Budget[]
+): BudgetStatus[] {
+  const activeMonths = new Set(transactions.map((t) => t.monthKey));
+  const monthCount = Math.max(1, activeMonths.size);
+  const allExpenses = transactions.filter((t) => t.type === 'expense');
+
+  const spentByCategory = new Map<string, number>();
+  for (const tx of allExpenses) {
+    spentByCategory.set(tx.category, (spentByCategory.get(tx.category) ?? 0) + tx.amount);
+  }
+
+  return budgets
+    .filter((b) => b.isActive)
+    .map((budget) => {
+      const avgMonthlySpent = Math.round((spentByCategory.get(budget.category) ?? 0) / monthCount);
+      const remaining = budget.limitAmount - avgMonthlySpent;
+      const percentage = budget.limitAmount > 0 ? (avgMonthlySpent / budget.limitAmount) * 100 : 0;
+      const dailyAllowance = Math.max(0, remaining / 30);
+      const severity: BudgetStatus['severity'] =
+        percentage >= 100
+          ? 'exceeded'
+          : percentage >= budget.alertThreshold
+            ? 'warning'
+            : 'safe';
+
+      return {
+        budget,
+        spent: avgMonthlySpent,
+        remaining,
+        dailyAllowance,
+        percentage,
+        severity,
+      };
+    })
+    .sort((a, b) => b.percentage - a.percentage);
+}
+
+export interface HealthSummaryInput {
+  income: number;
+  expense: number;
+  totalSavedAndInvested: number;
+  netCashflow: number;
+  savingRate: number;
+  wantsSpent: number;
+  wantsActualPct: number;
+  avgMonthlyExpense?: number;
+}
+
 export function computeHealthCheck(
-  summary: MonthlySummary,
+  summary: HealthSummaryInput,
   budgetStatuses: BudgetStatus[],
   goals: Goal[],
   family: Family
@@ -318,7 +375,8 @@ export function computeHealthCheck(
     summary.income > 0 ? (summary.expense / summary.income) * 100 : 0;
   const exceededCount = budgetStatuses.filter((b) => b.severity === 'exceeded').length;
   const totalGoalProgress = goals.reduce((acc, g) => acc + g.currentAmount, 0);
-  const emergencyTarget = Math.max(summary.expense * 3, family.monthlyIncomeTarget * 3, 15_000_000);
+  const monthlyExpenseBase = summary.avgMonthlyExpense ?? summary.expense;
+  const emergencyTarget = Math.max(monthlyExpenseBase * 3, family.monthlyIncomeTarget * 3, 15_000_000);
 
   const pillars: HealthPillar[] = [
     {
@@ -330,9 +388,9 @@ export function computeHealthCheck(
       targetLabel: `Maksimal ${maxExpenseRatio}%`,
       advice:
         summary.income === 0
-          ? 'Catat pendapatan bulan ini agar rasio arus kas terukur otomatis.'
+          ? 'Catat pendapatan agar rasio arus kas terukur otomatis.'
           : actualExpenseRatio <= maxExpenseRatio
-            ? 'Pengeluaran keluarga berada dalam batas sehat rencana bulanan.'
+            ? 'Pengeluaran keluarga berada dalam batas sehat rencana.'
             : 'Kurangi pos keinginan agar total pengeluaran kembali di bawah batas target.',
     },
     {
@@ -344,7 +402,7 @@ export function computeHealthCheck(
       advice:
         summary.savingRate >= family.savingInvestRatio
           ? 'Alokasi masa depan keluarga sudah sesuai target sehat.'
-          : `Sisihkan tambahan untuk mencapai target minimal ${family.savingInvestRatio}% setiap bulan.`,
+          : `Sisihkan tambahan untuk mencapai target minimal ${family.savingInvestRatio}%.`,
     },
     {
       id: 'budget-discipline',
@@ -354,15 +412,15 @@ export function computeHealthCheck(
         budgetStatuses.length === 0
           ? 'Belum ada pos anggaran'
           : exceededCount === 0
-            ? 'Semua pos sesuai target'
-            : `${exceededCount} pos melebihi batas`,
-      targetLabel: '0 pos melebihi batas',
+            ? 'Rata-rata pos aman'
+            : `${exceededCount} pos melebihi pagu`,
+      targetLabel: '0 pos melebihi pagu',
       advice:
         budgetStatuses.length === 0
-          ? 'Buat pos anggaran bulanan agar pengeluaran setiap kategori lebih terkontrol.'
+          ? 'Buat pos anggaran agar pengeluaran setiap kategori lebih terkontrol.'
           : exceededCount === 0
-            ? 'Seluruh pos pengeluaran terjaga di bawah pagu bulan ini.'
-            : 'Evaluasi pos yang melewati batas agar pengeluaran tetap terkendali.',
+            ? 'Rata-rata pos pengeluaran terjaga di bawah pagu.'
+            : 'Evaluasi pos yang sering melewati batas agar pengeluaran terkendali.',
     },
     {
       id: 'wealth-reserve',
@@ -372,7 +430,7 @@ export function computeHealthCheck(
       targetLabel: `Cadangan target ${Math.round(emergencyTarget / 1_000_000)} jt+`,
       advice:
         goals.length > 0 && totalGoalProgress > 0
-          ? 'Pertahankan setoran rutin bulanan ke tabungan dan instrumen investasi.'
+          ? 'Pertahankan setoran rutin ke tabungan dan instrumen investasi.'
           : 'Mulai alokasikan dana darurat dan investasi jangka panjang keluarga.',
     },
   ];
@@ -396,25 +454,25 @@ export function computeHealthCheck(
     grade = 'A';
     gradeLabel = 'Sangat Baik';
     statusLabel = 'Sehat';
-    summaryNote = 'Kas surplus, tabungan sesuai target, semua pos anggaran aman.';
+    summaryNote = 'Kas keseluruhan surplus, tabungan sesuai target, dan semua pos aman.';
   } else if (effectiveScore === 3) {
     grade = 'B';
     gradeLabel = 'Baik';
     statusLabel = 'Sehat';
-    summaryNote = 'Keuangan terjaga baik, tinggal rapikan 1 catatan kecil.';
+    summaryNote = 'Keuangan keseluruhan terjaga baik, tinggal rapikan 1 catatan kecil.';
   } else if (effectiveScore === 2) {
     grade = 'C';
     gradeLabel = 'Buruk';
     statusLabel = 'Perlu Penyesuaian';
-    summaryNote = 'Beberapa pos belum seimbang, perlu pengetatan segera.';
+    summaryNote = 'Secara umum belum seimbang, perlu pengetatan segera.';
   } else {
     grade = 'D';
     gradeLabel = 'Sangat Buruk';
     statusLabel = 'Perhatian Khusus';
     summaryNote =
       summary.income === 0 && summary.expense === 0
-        ? 'Belum ada data cukup bulan ini. Mulai catat transaksi keluarga.'
-        : 'Arus kas & batas anggaran tertekan, segera lakukan langkah perbaikan.';
+        ? 'Belum ada data tercatat. Mulai catat transaksi keluarga.'
+        : 'Arus kas keseluruhan & batas anggaran tertekan, segera perbaiki.';
   }
 
   return {
@@ -439,7 +497,7 @@ export interface FinancialAdviceItem {
 }
 
 export function computeFinancialActionPlan(
-  summary: MonthlySummary,
+  summary: HealthSummaryInput,
   budgetStatuses: BudgetStatus[],
   goals: Goal[],
   family: Family
@@ -453,8 +511,8 @@ export function computeFinancialActionPlan(
     items.push({
       id: 'budget-exceeded',
       priority: 'urgent',
-      title: `Pos ${top.budget.category} lewat pagu`,
-      recommendation: `Lebih ${formatIDR(Math.abs(top.remaining))}. Stop belanja pos ini & evaluasi pagunya.`,
+      title: `Rata-rata ${top.budget.category} lewat pagu`,
+      recommendation: `Lebih ${formatIDR(Math.abs(top.remaining))}/bln. Kurangi belanja pos ini atau sesuaikan pagunya.`,
       actionType: 'edit-budget',
       actionLabel: 'Atur Pagu',
       budgetId: top.budget.id,
@@ -464,8 +522,8 @@ export function computeFinancialActionPlan(
     items.push({
       id: 'budget-warning',
       priority: 'action',
-      title: `${top.budget.category} hampir habis (${top.percentage.toFixed(0)}%)`,
-      recommendation: `Batasi maksimal ${formatIDR(top.dailyAllowance)}/hari agar tidak jebol.`,
+      title: `Rata-rata ${top.budget.category} mendekati batas (${top.percentage.toFixed(0)}%)`,
+      recommendation: `Jaga belanja pos ini maksimal ${formatIDR(top.dailyAllowance)}/hari.`,
       actionType: 'edit-budget',
       actionLabel: 'Cek Pagu',
       budgetId: top.budget.id,
@@ -476,8 +534,8 @@ export function computeFinancialActionPlan(
     items.push({
       id: 'missing-income',
       priority: 'action',
-      title: 'Pemasukan bulan ini belum dicatat',
-      recommendation: 'Input pemasukan agar nilai raport & sisa anggaran akurat.',
+      title: 'Belum ada pemasukan tercatat',
+      recommendation: 'Input pemasukan keluarga agar nilai raport keseluruhan akurat.',
       actionType: 'income',
       actionLabel: 'Catat Masuk',
     });
@@ -485,8 +543,8 @@ export function computeFinancialActionPlan(
     items.push({
       id: 'negative-cashflow',
       priority: 'urgent',
-      title: `Kas defisit ${formatIDR(Math.abs(summary.netCashflow))}`,
-      recommendation: 'Pangkas pengeluaran Keinginan atau tambah pos pemasukan segera.',
+      title: `Akumulasi kas defisit ${formatIDR(Math.abs(summary.netCashflow))}`,
+      recommendation: 'Pangkas pengeluaran Keinginan atau tambah pemasukan segera.',
       actionType: 'income',
       actionLabel: 'Tambah Kas',
     });
@@ -498,8 +556,8 @@ export function computeFinancialActionPlan(
     items.push({
       id: 'wants-high',
       priority: 'action',
-      title: `Keinginan ${summary.wantsActualPct.toFixed(0)}% (batas ${family.wantsRatio}%)`,
-      recommendation: `Kurangi belanja gaya hidup sekitar ${formatIDR(overAmount)} bulan ini.`,
+      title: `Porsi Keinginan ${summary.wantsActualPct.toFixed(0)}% (batas ${family.wantsRatio}%)`,
+      recommendation: `Hemat sekitar ${formatIDR(overAmount)} pada pos gaya hidup agar rasio sehat.`,
       actionType: 'budget',
       actionLabel: 'Atur Pos',
     });

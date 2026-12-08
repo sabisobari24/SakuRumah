@@ -9,9 +9,9 @@ import {
 } from 'lucide-react';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import {
-  computeBudgetStatuses,
   computeHealthCheck,
   computeMonthlySummary,
+  computeOverallBudgetStatuses,
   computePeriodSummary,
 } from '../lib/analytics';
 import { exportReportCSV, exportReportPDF, ReportExportPayload } from '../lib/exportReports';
@@ -115,14 +115,19 @@ export const ReportView: React.FC<ReportViewProps> = ({
     };
   }, [scope, periodSummary, currentSummary, transactions, selectedMonth]);
 
-  const budgetStatuses = useMemo(
-    () => computeBudgetStatuses(transactions, budgets, selectedMonth),
+  const overallSummary = useMemo(
+    () => computePeriodSummary(transactions, budgets, 'all', selectedMonth),
     [transactions, budgets, selectedMonth]
   );
 
+  const overallBudgetStatuses = useMemo(
+    () => computeOverallBudgetStatuses(transactions, budgets),
+    [transactions, budgets]
+  );
+
   const healthCheck = useMemo(
-    () => computeHealthCheck(currentSummary, budgetStatuses, goals, family),
-    [currentSummary, budgetStatuses, goals, family]
+    () => computeHealthCheck(overallSummary, overallBudgetStatuses, goals, family),
+    [overallSummary, overallBudgetStatuses, goals, family]
   );
 
   const chartSeries = useMemo(() => {
@@ -433,9 +438,14 @@ export const ReportView: React.FC<ReportViewProps> = ({
         {/* Concise Health Check */}
         <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-              Raport Kas Keluarga
-            </h2>
+            <div>
+              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                Raport Kas Keluarga
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Keseluruhan · {overallSummary.subtitle}
+              </p>
+            </div>
             <span
               className={`text-xs font-extrabold whitespace-nowrap ${
                 healthCheck.grade === 'A'

@@ -164,6 +164,9 @@ export interface PeriodSummary {
   avgMonthlyExpense: number;
   needsSpent: number;
   wantsSpent: number;
+  needsActualPct: number;
+  wantsActualPct: number;
+  savingInvestActualPct: number;
   expenseBreakdown: CategoryAllocation[];
   incomeBreakdown: { category: string; amount: number; percentage: number }[];
   monthlySeries: PeriodMonthPoint[];

@@ -19,7 +19,12 @@ import { LakuLogo } from './components/LakuLogo';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { TransactionSheet } from './components/TransactionSheet';
 import { NewTransactionInput, useFamilyFinance } from './hooks/useFamilyFinance';
-import { computeBudgetStatuses, computeMonthlySummary } from './lib/analytics';
+import {
+  computeBudgetStatuses,
+  computeMonthlySummary,
+  computeOverallBudgetStatuses,
+  computePeriodSummary,
+} from './lib/analytics';
 import { formatIDR, getCurrentMonthKey } from './lib/formatters';
 import { sendBudgetNotification } from './lib/notifications';
 import { Transaction, TransactionType } from './types/finance';
@@ -101,6 +106,16 @@ function FamilyFinanceApp() {
   const budgetStatuses = useMemo(
     () => computeBudgetStatuses(transactions, budgets, selectedMonth),
     [transactions, budgets, selectedMonth]
+  );
+
+  const overallSummary = useMemo(
+    () => computePeriodSummary(transactions, budgets, 'all', selectedMonth),
+    [transactions, budgets, selectedMonth]
+  );
+
+  const overallBudgetStatuses = useMemo(
+    () => computeOverallBudgetStatuses(transactions, budgets),
+    [transactions, budgets]
   );
 
   const handleOpenNewTx = (defaultType: TransactionType = 'expense', goalId = '') => {
@@ -341,8 +356,10 @@ function FamilyFinanceApp() {
                 selectedMonth={selectedMonth}
                 family={family}
                 summary={summary}
+                overallSummary={overallSummary}
                 goals={goals}
                 budgetStatuses={budgetStatuses}
+                overallBudgetStatuses={overallBudgetStatuses}
                 onSaveBudget={saveBudget}
                 onDeleteBudget={deleteBudget}
                 onApplyStarterPlan={applyStarterPlan}

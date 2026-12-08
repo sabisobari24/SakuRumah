@@ -25,6 +25,7 @@ import {
   Family,
   Goal,
   MonthlySummary,
+  PeriodSummary,
   STARTER_BUDGETS,
   TransactionType,
 } from '../types/finance';
@@ -33,8 +34,10 @@ interface BudgetViewProps {
   selectedMonth: string;
   family: Family;
   summary: MonthlySummary;
+  overallSummary: PeriodSummary;
   goals: Goal[];
   budgetStatuses: BudgetStatus[];
+  overallBudgetStatuses: BudgetStatus[];
   onSaveBudget: (input: NewBudgetInput, existing?: Budget) => Promise<void>;
   onDeleteBudget: (budgetId: string) => Promise<void>;
   onApplyStarterPlan: () => Promise<void>;
@@ -46,8 +49,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   selectedMonth,
   family,
   summary,
+  overallSummary,
   goals,
   budgetStatuses,
+  overallBudgetStatuses,
   onSaveBudget,
   onDeleteBudget,
   onApplyStarterPlan,
@@ -64,13 +69,13 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
 
   const healthCheck = useMemo(
-    () => computeHealthCheck(summary, budgetStatuses, goals, family),
-    [summary, budgetStatuses, goals, family]
+    () => computeHealthCheck(overallSummary, overallBudgetStatuses, goals, family),
+    [overallSummary, overallBudgetStatuses, goals, family]
   );
 
   const actionPlan = useMemo(
-    () => computeFinancialActionPlan(summary, budgetStatuses, goals, family),
-    [summary, budgetStatuses, goals, family]
+    () => computeFinancialActionPlan(overallSummary, overallBudgetStatuses, goals, family),
+    [overallSummary, overallBudgetStatuses, goals, family]
   );
 
   const openCreateModal = () => {
@@ -216,7 +221,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {formatMonthLabel(selectedMonth)} · {healthCheck.summaryNote}
+                Keseluruhan ({overallSummary.subtitle}) · {healthCheck.summaryNote}
               </p>
             </div>
           </div>
@@ -299,7 +304,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         {/* Summary Card */}
         <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-[#0052CC] to-[#0EA5E9] text-white p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-md">
           <div>
-            <p className="text-xs font-medium text-blue-100">Terpakai / Total Pagu</p>
+            <p className="text-xs font-medium text-blue-100">
+              Terpakai / Total Pagu · {formatMonthLabel(selectedMonth)}
+            </p>
             <p className="font-mono text-xl sm:text-2xl font-bold mt-1 break-words tabular-nums">
               {formatIDR(totalSpent)}{' '}
               <span className="text-xs sm:text-sm font-normal text-blue-100">/ {formatIDR(totalBudget)}</span>
