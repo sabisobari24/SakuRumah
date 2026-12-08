@@ -152,38 +152,28 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     {
       stampBg: string;
       labelColor: string;
-      activeScale: string;
-      word: string;
     }
   > = {
     A: {
       stampBg: 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20',
       labelColor: 'text-emerald-700 dark:text-emerald-400',
-      activeScale: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300',
-      word: 'Sangat Baik',
     },
     B: {
       stampBg: 'bg-[#005CE6] text-white shadow-sm shadow-blue-600/20',
       labelColor: 'text-[#0052CC] dark:text-sky-400',
-      activeScale: 'bg-blue-50 dark:bg-blue-950/60 border-[#005CE6] text-[#0052CC] dark:text-sky-300',
-      word: 'Baik',
     },
     C: {
       stampBg: 'bg-amber-500 text-white shadow-sm shadow-amber-500/20',
       labelColor: 'text-amber-700 dark:text-amber-400',
-      activeScale: 'bg-amber-50 dark:bg-amber-950/60 border-amber-500 text-amber-700 dark:text-amber-300',
-      word: 'Buruk',
     },
     D: {
       stampBg: 'bg-rose-600 text-white shadow-sm shadow-rose-600/20',
       labelColor: 'text-rose-700 dark:text-rose-400',
-      activeScale: 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-700 dark:text-rose-300',
-      word: 'Sangat Buruk',
     },
   };
 
   const activeGrade = gradeStyles[healthCheck.grade];
-  const gradeScale: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'C', 'D'];
+  const pendingActionCount = actionPlan.filter((item) => item.priority !== 'positive').length;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -202,7 +192,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-        {/* Status Nilai Raport A-D & Saran Solusi Singkat */}
+        {/* Nilai Raport Keseluruhan & Daftar Solusi dan Tindakan */}
         <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-4">
           <div className="flex items-center gap-3.5 sm:gap-4">
             <div
@@ -226,56 +216,49 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             </div>
           </div>
 
-          {/* 4-Step Grade Scale A - D */}
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-            {gradeScale.map((letter) => {
-              const isCurrent = healthCheck.grade === letter;
-              const style = gradeStyles[letter];
-              return (
-                <div
-                  key={letter}
-                  className={`rounded-xl border px-2 py-2 text-center transition-colors ${
-                    isCurrent
-                      ? `${style.activeScale} font-bold`
-                      : 'border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 text-slate-400 dark:text-slate-500'
-                  }`}
-                >
-                  <p className="font-display text-sm font-black leading-none">{letter}</p>
-                  <p className="text-[10px] mt-1 truncate leading-tight">{style.word}</p>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Saran & Solusi Singkat */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-            <div className="flex items-center gap-2">
-              <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
-              <h3 className="font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                Saran &amp; Solusi Singkat
-              </h3>
+          {/* Solusi & Tindakan yang Harus Diselesaikan */}
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
+                <h3 className="font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                  Solusi &amp; Tindakan yang Perlu Diselesaikan
+                </h3>
+              </div>
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0 tabular-nums">
+                {pendingActionCount > 0 ? `${pendingActionCount} tindakan` : 'Tuntas'}
+              </span>
             </div>
 
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {actionPlan.map((item) => {
+              {actionPlan.map((item, idx) => {
                 const isUrgent = item.priority === 'urgent';
                 const isPositive = item.priority === 'positive';
-                const RowIcon = isUrgent ? AlertTriangle : isPositive ? CheckCircle2 : Lightbulb;
-                const iconTone = isUrgent
-                  ? 'text-rose-600 dark:text-rose-400'
+                const stepTone = isUrgent
+                  ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300'
                   : isPositive
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-[#005CE6] dark:text-sky-400';
+                    ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-blue-100 dark:bg-blue-950/70 text-[#0052CC] dark:text-sky-300';
 
                 return (
                   <div
                     key={item.id}
-                    className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-3"
+                    className="py-3 first:pt-1 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <RowIcon className={`w-4 h-4 mt-0.5 shrink-0 ${iconTone}`} />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {isPositive ? (
+                        <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${stepTone}`}>
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        </span>
+                      ) : (
+                        <span
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center font-mono text-xs font-bold shrink-0 mt-0.5 tabular-nums ${stepTone}`}
+                        >
+                          {idx + 1}
+                        </span>
+                      )}
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
                           {item.title}
                         </p>
                         <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 leading-snug">
@@ -288,7 +271,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleActionClick(item.actionType, item.budgetId)}
-                        className="min-h-[40px] sm:min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFD] dark:bg-slate-950 hover:border-[#005CE6] text-[11px] font-bold text-[#0052CC] dark:text-sky-300 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+                        className="min-h-[40px] sm:min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFD] dark:bg-slate-950 hover:border-[#005CE6] text-[11px] font-bold text-[#0052CC] dark:text-sky-300 inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 self-start sm:self-center ml-8 sm:ml-0 transition-colors"
                       >
                         <span>{item.actionLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
