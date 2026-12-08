@@ -325,6 +325,7 @@ function FamilyFinanceApp() {
                 onChangeMonth={setSelectedMonth}
                 summary={summary}
                 transactions={transactions}
+                budgets={budgets}
                 budgetStatuses={budgetStatuses}
                 hasSetupData={budgets.length > 0 || goals.length > 0}
                 lastSyncedAt={lastSyncedAt}
@@ -332,6 +333,7 @@ function FamilyFinanceApp() {
                 onOpenNewTx={(t) => handleOpenNewTx(t)}
                 onEditTx={handleEditTx}
                 onGoToBudgets={() => setActiveTab('budgets')}
+                onGoToReports={() => setActiveTab('reports')}
               />
             )}
 

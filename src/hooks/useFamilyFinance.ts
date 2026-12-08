@@ -214,7 +214,7 @@ export function useFamilyFinance() {
     const txQuery = query(
       collection(db, txPath),
       orderBy('date', 'desc'),
-      limit(250)
+      limit(1500)
     );
     const unsubTx = onSnapshot(
       txQuery,
@@ -226,7 +226,7 @@ export function useFamilyFinance() {
     );
 
     const budgetPath = `families/${familyId}/budgets`;
-    const budgetQuery = query(collection(db, budgetPath), limit(50));
+    const budgetQuery = query(collection(db, budgetPath), limit(100));
     const unsubBudgets = onSnapshot(
       budgetQuery,
       (snap) => {

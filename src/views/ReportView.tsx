@@ -1,25 +1,29 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
   Download,
-  Printer,
+  FileText,
+  Loader2,
+  X,
 } from 'lucide-react';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import {
   computeBudgetStatuses,
   computeHealthCheck,
   computeMonthlySummary,
-  exportTransactionsCSV,
+  computePeriodSummary,
 } from '../lib/analytics';
+import { exportReportCSV, exportReportPDF, ReportExportPayload } from '../lib/exportReports';
 import {
   formatCompactIDR,
   formatIDR,
+  formatMonthLabel,
   formatShortMonthLabel,
   getRecentMonthKeys,
   shiftMonthKey,
 } from '../lib/formatters';
-import { Budget, Family, Goal, Transaction } from '../types/finance';
+import { Budget, Family, Goal, ReportScope, Transaction } from '../types/finance';
 
 interface ReportViewProps {
   family: Family;
@@ -30,6 +34,14 @@ interface ReportViewProps {
   goals: Goal[];
 }
 
+const SCOPE_OPTIONS: { id: ReportScope; label: string }[] = [
+  { id: 'month', label: 'Bulanan' },
+  { id: '3m', label: '3 Bulan' },
+  { id: '6m', label: '6 Bulan' },
+  { id: '1y', label: 'Tahunan' },
+  { id: 'all', label: 'Keseluruhan' },
+];
+
 export const ReportView: React.FC<ReportViewProps> = ({
   family,
   selectedMonth,
@@ -38,6 +50,13 @@ export const ReportView: React.FC<ReportViewProps> = ({
   budgets,
   goals,
 }) => {
+  const [scope, setScope] = useState<ReportScope>('month');
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+  const [exportFeedback, setExportFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
   const prevMonth = shiftMonthKey(selectedMonth, -1);
 
   const currentSummary = useMemo(
@@ -50,6 +69,52 @@ export const ReportView: React.FC<ReportViewProps> = ({
     [transactions, budgets, prevMonth]
   );
 
+  const periodSummary = useMemo(() => {
+    if (scope === 'month') return null;
+    return computePeriodSummary(transactions, budgets, scope, selectedMonth);
+  }, [transactions, budgets, scope, selectedMonth]);
+
+  const activeData = useMemo(() => {
+    if (scope === 'month' || !periodSummary) {
+      return {
+        title: `Laporan ${formatMonthLabel(selectedMonth)}`,
+        slug: selectedMonth,
+        subtitle: formatMonthLabel(selectedMonth),
+        income: currentSummary.income,
+        expense: currentSummary.expense,
+        saving: currentSummary.saving,
+        investment: currentSummary.investment,
+        totalSavedAndInvested: currentSummary.totalSavedAndInvested,
+        netCashflow: currentSummary.netCashflow,
+        savingRate: currentSummary.savingRate,
+        expenseBreakdown: currentSummary.expenseBreakdown,
+        incomeBreakdown: currentSummary.incomeBreakdown,
+        transactions: transactions.filter((t) => t.monthKey === selectedMonth),
+      };
+    }
+
+    return {
+      title: periodSummary.title,
+      slug:
+        scope === '1y'
+          ? `tahun-${selectedMonth.slice(0, 4)}`
+          : scope === 'all'
+            ? 'keseluruhan'
+            : `${scope}-${selectedMonth}`,
+      subtitle: periodSummary.subtitle,
+      income: periodSummary.income,
+      expense: periodSummary.expense,
+      saving: periodSummary.saving,
+      investment: periodSummary.investment,
+      totalSavedAndInvested: periodSummary.totalSavedAndInvested,
+      netCashflow: periodSummary.netCashflow,
+      savingRate: periodSummary.savingRate,
+      expenseBreakdown: periodSummary.expenseBreakdown,
+      incomeBreakdown: periodSummary.incomeBreakdown,
+      transactions: periodSummary.filteredTransactions,
+    };
+  }, [scope, periodSummary, currentSummary, transactions, selectedMonth]);
+
   const budgetStatuses = useMemo(
     () => computeBudgetStatuses(transactions, budgets, selectedMonth),
     [transactions, budgets, selectedMonth]
@@ -60,17 +125,33 @@ export const ReportView: React.FC<ReportViewProps> = ({
     [currentSummary, budgetStatuses, goals, family]
   );
 
-  const sixMonthSeries = useMemo(() => {
+  const chartSeries = useMemo(() => {
+    if (periodSummary && periodSummary.monthlySeries.length > 0) {
+      return periodSummary.monthlySeries.map((pt) => ({
+        monthKey: pt.monthKey,
+        income: pt.income,
+        expense: pt.expense,
+        totalSavedAndInvested: pt.totalSavedAndInvested,
+      }));
+    }
     const keys = getRecentMonthKeys(6, selectedMonth);
-    return keys.map((k) => computeMonthlySummary(transactions, budgets, k));
-  }, [transactions, budgets, selectedMonth]);
+    return keys.map((k) => {
+      const s = computeMonthlySummary(transactions, budgets, k);
+      return {
+        monthKey: s.monthKey,
+        income: s.income,
+        expense: s.expense,
+        totalSavedAndInvested: s.totalSavedAndInvested,
+      };
+    });
+  }, [periodSummary, transactions, budgets, selectedMonth]);
 
   const maxChartVal = useMemo(() => {
-    return sixMonthSeries.reduce(
+    return chartSeries.reduce(
       (max, s) => Math.max(max, s.income, s.expense, s.totalSavedAndInvested),
       1_000_000
     );
-  }, [sixMonthSeries]);
+  }, [chartSeries]);
 
   const formatDelta = (curr: number, prev: number) => {
     const diff = curr - prev;
@@ -81,12 +162,62 @@ export const ReportView: React.FC<ReportViewProps> = ({
     return `${sign}${formatCompactIDR(diff)} (${sign}${pct.toFixed(0)}%)`;
   };
 
+  const buildPayload = (): ReportExportPayload => ({
+    familyName: family.name,
+    periodTitle: activeData.title,
+    periodSlug: activeData.slug,
+    periodSubtitle: activeData.subtitle,
+    income: activeData.income,
+    expense: activeData.expense,
+    saving: activeData.saving,
+    investment: activeData.investment,
+    totalSavedAndInvested: activeData.totalSavedAndInvested,
+    netCashflow: activeData.netCashflow,
+    savingRate: activeData.savingRate,
+    expenseBreakdown: activeData.expenseBreakdown,
+    incomeBreakdown: activeData.incomeBreakdown,
+    transactions: activeData.transactions,
+  });
+
+  const handleExportCSV = async () => {
+    if (exporting) return;
+    setExporting('csv');
+    setExportFeedback(null);
+    try {
+      const res = await exportReportCSV(buildPayload());
+      setExportFeedback({ ok: res.ok, message: res.message });
+    } catch {
+      setExportFeedback({ ok: false, message: 'Gagal membuat file CSV laporan.' });
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleExportPDF = async () => {
+    if (exporting) return;
+    setExporting('pdf');
+    setExportFeedback(null);
+    try {
+      const res = await exportReportPDF(buildPayload());
+      setExportFeedback({ ok: res.ok, message: res.message });
+    } catch {
+      setExportFeedback({ ok: false, message: 'Gagal membuat file PDF laporan.' });
+    } finally {
+      setExporting(null);
+    }
+  };
+
   return (
     <div className="space-y-5 sm:space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
-        <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white whitespace-nowrap text-center sm:text-left">
-          Laporan
-        </h1>
+        <div className="text-center sm:text-left">
+          <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
+            Laporan
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            {activeData.title} · {activeData.transactions.length} transaksi
+          </p>
+        </div>
 
         <div className="no-print flex justify-center">
           <MonthSwitcher
@@ -99,50 +230,101 @@ export const ReportView: React.FC<ReportViewProps> = ({
         <div className="no-print flex items-center justify-center sm:justify-end gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => exportTransactionsCSV(transactions, selectedMonth, family.name)}
-            className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs font-semibold px-3.5 py-2 whitespace-nowrap"
+            disabled={exporting !== null}
+            onClick={() => void handleExportCSV()}
+            className="min-h-[42px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#005CE6] disabled:opacity-60 text-slate-800 dark:text-slate-100 text-xs font-semibold px-3.5 py-2 whitespace-nowrap transition-colors"
           >
-            <Download className="w-4 h-4 text-[#005CE6] dark:text-sky-400" />
-            <span>CSV</span>
+            {exporting === 'csv' ? (
+              <Loader2 className="w-4 h-4 animate-spin text-[#005CE6]" />
+            ) : (
+              <Download className="w-4 h-4 text-[#005CE6] dark:text-sky-400" />
+            )}
+            <span>{exporting === 'csv' ? 'Menyiapkan...' : 'CSV'}</span>
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
-            className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] text-white text-xs font-semibold px-3.5 py-2 whitespace-nowrap shadow-xs"
+            disabled={exporting !== null}
+            onClick={() => void handleExportPDF()}
+            className="min-h-[42px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 disabled:opacity-60 text-white text-xs font-semibold px-3.5 py-2 whitespace-nowrap shadow-xs transition-all"
           >
-            <Printer className="w-4 h-4" />
-            <span>PDF</span>
+            {exporting === 'pdf' ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <FileText className="w-4 h-4" />
+            )}
+            <span>{exporting === 'pdf' ? 'Membuat PDF...' : 'PDF'}</span>
           </button>
         </div>
       </div>
+
+      {/* Period Scope Selector */}
+      <div className="no-print flex items-center gap-1 p-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-x-auto no-scrollbar">
+        {SCOPE_OPTIONS.map((opt) => {
+          const active = scope === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setScope(opt.id)}
+              className={`flex-1 min-w-[82px] min-h-[40px] px-3 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
+                active
+                  ? 'bg-gradient-to-r from-[#0052CC] to-[#007BFF] text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {exportFeedback && (
+        <div
+          className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-xs font-semibold ${
+            exportFeedback.ok
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+              : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+          }`}
+        >
+          <span>{exportFeedback.message}</span>
+          <button
+            type="button"
+            onClick={() => setExportFeedback(null)}
+            aria-label="Tutup pesan"
+            className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg opacity-75 hover:opacity-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* 4 Responsive Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {[
           {
             label: 'Pendapatan',
-            val: currentSummary.income,
+            val: activeData.income,
             prev: prevSummary.income,
             color: 'text-green-600 dark:text-green-400',
           },
           {
             label: 'Pengeluaran',
-            val: currentSummary.expense,
+            val: activeData.expense,
             prev: prevSummary.expense,
             color: 'text-rose-600 dark:text-rose-400',
           },
           {
             label: 'Tabungan + Inv',
-            val: currentSummary.totalSavedAndInvested,
+            val: activeData.totalSavedAndInvested,
             prev: prevSummary.totalSavedAndInvested,
             color: 'text-amber-600 dark:text-amber-400',
           },
           {
             label: 'Arus Kas Bersih',
-            val: currentSummary.netCashflow,
+            val: activeData.netCashflow,
             prev: prevSummary.netCashflow,
             color:
-              currentSummary.netCashflow >= 0
+              activeData.netCashflow >= 0
                 ? 'text-[#005CE6] dark:text-sky-400'
                 : 'text-rose-600 dark:text-rose-400',
           },
@@ -154,22 +336,22 @@ export const ReportView: React.FC<ReportViewProps> = ({
             <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
               {card.label}
             </p>
-            <p className={`font-mono text-sm sm:text-lg lg:text-xl font-bold truncate ${card.color}`}>
+            <p className={`font-mono text-sm sm:text-lg lg:text-xl font-bold truncate tabular-nums ${card.color}`}>
               {formatIDR(card.val)}
             </p>
-            <p className="text-[10px] sm:text-[11px] font-mono text-slate-400 truncate">
-              {formatDelta(card.val, card.prev)}
+            <p className="text-[10px] sm:text-[11px] font-mono text-slate-400 truncate tabular-nums">
+              {scope === 'month' ? formatDelta(card.val, card.prev) : activeData.subtitle}
             </p>
           </div>
         ))}
       </div>
 
-      {/* 6-Month Chart + Health Audit */}
+      {/* Period Trend Chart + Health Audit */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
         <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-              Tren 6 Bulan
+              {scope === 'month' ? 'Tren 6 Bulan' : `Tren ${activeData.title}`}
             </h2>
             <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
               <span className="inline-flex items-center gap-1.5">
@@ -185,7 +367,11 @@ export const ReportView: React.FC<ReportViewProps> = ({
           </div>
 
           <div className="w-full overflow-x-auto no-scrollbar">
-            <svg viewBox="0 0 600 220" className="w-full h-44 sm:h-52" role="img">
+            <svg
+              viewBox={`0 0 ${Math.max(600, chartSeries.length * 76 + 80)} 220`}
+              className="w-full h-44 sm:h-52"
+              role="img"
+            >
               {[0.25, 0.5, 0.75, 1].map((step) => {
                 const y = 180 - step * 150;
                 const val = maxChartVal * step;
@@ -193,12 +379,13 @@ export const ReportView: React.FC<ReportViewProps> = ({
                   val >= 1_000_000
                     ? `${(val / 1_000_000).toFixed(1).replace('.0', '')}jt`
                     : `${Math.round(val / 1_000)}rb`;
+                const svgRight = Math.max(584, chartSeries.length * 76 + 64);
                 return (
                   <g key={step}>
                     <line
                       x1="48"
                       y1={y}
-                      x2="584"
+                      x2={svgRight}
                       y2={y}
                       stroke="currentColor"
                       className="text-slate-200 dark:text-slate-800"
@@ -216,22 +403,23 @@ export const ReportView: React.FC<ReportViewProps> = ({
                 );
               })}
 
-              {sixMonthSeries.map((s, idx) => {
-                const groupX = 65 + idx * 88;
+              {chartSeries.map((s, idx) => {
+                const stepWidth = chartSeries.length > 6 ? 72 : 88;
+                const groupX = 62 + idx * stepWidth;
                 const hIncome = Math.max(2, (s.income / maxChartVal) * 150);
                 const hExpense = Math.max(2, (s.expense / maxChartVal) * 150);
                 const hSaved = Math.max(2, (s.totalSavedAndInvested / maxChartVal) * 150);
 
                 return (
                   <g key={s.monthKey}>
-                    <rect x={groupX} y={180 - hIncome} width="16" height={hIncome} rx="4" fill="#22C55E" />
-                    <rect x={groupX + 19} y={180 - hExpense} width="16" height={hExpense} rx="4" fill="#F59E0B" />
-                    <rect x={groupX + 38} y={180 - hSaved} width="16" height={hSaved} rx="4" fill="#0066EE" />
+                    <rect x={groupX} y={180 - hIncome} width="14" height={hIncome} rx="4" fill="#22C55E" />
+                    <rect x={groupX + 17} y={180 - hExpense} width="14" height={hExpense} rx="4" fill="#F59E0B" />
+                    <rect x={groupX + 34} y={180 - hSaved} width="14" height={hSaved} rx="4" fill="#0066EE" />
                     <text
-                      x={groupX + 27}
+                      x={groupX + 24}
                       y="202"
                       textAnchor="middle"
-                      className="fill-slate-500 dark:fill-slate-400 text-[11px] font-semibold"
+                      className="fill-slate-500 dark:fill-slate-400 text-[10px] font-semibold"
                     >
                       {formatShortMonthLabel(s.monthKey)}
                     </text>
@@ -287,17 +475,17 @@ export const ReportView: React.FC<ReportViewProps> = ({
           <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white">
             Pos Pengeluaran
           </h2>
-          {currentSummary.expenseBreakdown.length === 0 ? (
+          {activeData.expenseBreakdown.length === 0 ? (
             <p className="text-xs text-slate-500">Belum ada data</p>
           ) : (
             <div className="space-y-3">
-              {currentSummary.expenseBreakdown.map((item) => (
+              {activeData.expenseBreakdown.map((item) => (
                 <div key={item.category} className="space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
                       {item.category}
                     </span>
-                    <span className="font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+                    <span className="font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap shrink-0 tabular-nums">
                       {formatIDR(item.amount)} ({item.percentage.toFixed(0)}%)
                     </span>
                   </div>
@@ -317,17 +505,17 @@ export const ReportView: React.FC<ReportViewProps> = ({
           <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white">
             Sumber Pendapatan
           </h2>
-          {currentSummary.incomeBreakdown.length === 0 ? (
+          {activeData.incomeBreakdown.length === 0 ? (
             <p className="text-xs text-slate-500">Belum ada data</p>
           ) : (
             <div className="space-y-3">
-              {currentSummary.incomeBreakdown.map((item) => (
+              {activeData.incomeBreakdown.map((item) => (
                 <div key={item.category} className="space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
                       {item.category}
                     </span>
-                    <span className="font-mono font-bold text-green-600 dark:text-green-400 whitespace-nowrap shrink-0">
+                    <span className="font-mono font-bold text-green-600 dark:text-green-400 whitespace-nowrap shrink-0 tabular-nums">
                       {formatIDR(item.amount)} ({item.percentage.toFixed(0)}%)
                     </span>
                   </div>

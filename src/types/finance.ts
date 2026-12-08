@@ -133,6 +133,44 @@ export interface MonthlySummary {
   transactionCount: number;
 }
 
+export type RecapPeriod = '3m' | '6m' | '1y' | 'all';
+export type ReportScope = 'month' | RecapPeriod;
+
+export interface PeriodMonthPoint {
+  monthKey: string;
+  label: string;
+  income: number;
+  expense: number;
+  saving: number;
+  investment: number;
+  totalSavedAndInvested: number;
+  netCashflow: number;
+}
+
+export interface PeriodSummary {
+  period: RecapPeriod;
+  title: string;
+  subtitle: string;
+  monthKeys: string[];
+  monthCount: number;
+  income: number;
+  expense: number;
+  saving: number;
+  investment: number;
+  totalSavedAndInvested: number;
+  netCashflow: number;
+  savingRate: number;
+  avgMonthlyIncome: number;
+  avgMonthlyExpense: number;
+  needsSpent: number;
+  wantsSpent: number;
+  expenseBreakdown: CategoryAllocation[];
+  incomeBreakdown: { category: string; amount: number; percentage: number }[];
+  monthlySeries: PeriodMonthPoint[];
+  transactionCount: number;
+  filteredTransactions: Transaction[];
+}
+
 export interface BudgetStatus {
   budget: Budget;
   spent: number;

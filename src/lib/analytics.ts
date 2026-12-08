@@ -8,10 +8,18 @@ import {
   HealthCheckResult,
   HealthPillar,
   MonthlySummary,
+  PeriodMonthPoint,
+  PeriodSummary,
+  RecapPeriod,
   Transaction,
   TYPE_LABELS,
 } from '../types/finance';
-import { getDaysRemainingInMonth } from './formatters';
+import {
+  formatMonthLabel,
+  formatShortMonthLabel,
+  getDaysRemainingInMonth,
+  getRecentMonthKeys,
+} from './formatters';
 
 function resolveCategoryGroup(category: string, budgets: Budget[]): BudgetGroup {
   const matchingBudget = budgets.find((b) => b.category === category);
@@ -97,6 +105,163 @@ export function computeMonthlySummary(
     expenseBreakdown,
     incomeBreakdown,
     transactionCount: monthTxs.length,
+  };
+}
+
+export function computePeriodSummary(
+  transactions: Transaction[],
+  budgets: Budget[],
+  period: RecapPeriod,
+  anchorMonth: string
+): PeriodSummary {
+  let monthKeys: string[] = [];
+  let title = 'Rekap Keuangan';
+  let subtitle = '';
+
+  if (period === '3m') {
+    monthKeys = getRecentMonthKeys(3, anchorMonth);
+    title = 'Rekap 3 Bulan';
+    subtitle = `${formatShortMonthLabel(monthKeys[0])} – ${formatShortMonthLabel(monthKeys[monthKeys.length - 1])}`;
+  } else if (period === '6m') {
+    monthKeys = getRecentMonthKeys(6, anchorMonth);
+    title = 'Rekap 6 Bulan';
+    subtitle = `${formatShortMonthLabel(monthKeys[0])} – ${formatShortMonthLabel(monthKeys[monthKeys.length - 1])}`;
+  } else if (period === '1y') {
+    const year = anchorMonth.slice(0, 4);
+    monthKeys = Array.from({ length: 12 }, (_, idx) => `${year}-${String(idx + 1).padStart(2, '0')}`);
+    title = `Rekap Tahunan ${year}`;
+    subtitle = `Januari – Desember ${year}`;
+  } else {
+    const uniqueMonths = Array.from(new Set(transactions.map((t) => t.monthKey))).sort();
+    monthKeys = uniqueMonths.length > 0 ? uniqueMonths : [anchorMonth];
+    title = 'Rekap Keseluruhan';
+    subtitle =
+      uniqueMonths.length > 1
+        ? `${formatMonthLabel(uniqueMonths[0])} – ${formatMonthLabel(uniqueMonths[uniqueMonths.length - 1])}`
+        : uniqueMonths.length === 1
+          ? formatMonthLabel(uniqueMonths[0])
+          : 'Semua transaksi tercatat';
+  }
+
+  const keySet = new Set(monthKeys);
+  const filteredTransactions =
+    period === 'all'
+      ? [...transactions].sort((a, b) => b.date.localeCompare(a.date))
+      : transactions
+          .filter((t) => keySet.has(t.monthKey))
+          .sort((a, b) => b.date.localeCompare(a.date));
+
+  let income = 0;
+  let expense = 0;
+  let saving = 0;
+  let investment = 0;
+  let needsSpent = 0;
+  let wantsSpent = 0;
+
+  const expenseMap = new Map<string, number>();
+  const incomeMap = new Map<string, number>();
+  const monthBuckets = new Map<
+    string,
+    { income: number; expense: number; saving: number; investment: number }
+  >();
+
+  for (const key of monthKeys) {
+    monthBuckets.set(key, { income: 0, expense: 0, saving: 0, investment: 0 });
+  }
+
+  const activeMonths = new Set<string>();
+
+  for (const tx of filteredTransactions) {
+    activeMonths.add(tx.monthKey);
+    const bucket = monthBuckets.get(tx.monthKey) ?? {
+      income: 0,
+      expense: 0,
+      saving: 0,
+      investment: 0,
+    };
+
+    if (tx.type === 'income') {
+      income += tx.amount;
+      bucket.income += tx.amount;
+      incomeMap.set(tx.category, (incomeMap.get(tx.category) ?? 0) + tx.amount);
+    } else if (tx.type === 'expense') {
+      expense += tx.amount;
+      bucket.expense += tx.amount;
+      expenseMap.set(tx.category, (expenseMap.get(tx.category) ?? 0) + tx.amount);
+      const group = resolveCategoryGroup(tx.category, budgets);
+      if (group === 'needs') needsSpent += tx.amount;
+      else wantsSpent += tx.amount;
+    } else if (tx.type === 'saving') {
+      saving += tx.amount;
+      bucket.saving += tx.amount;
+    } else if (tx.type === 'investment') {
+      investment += tx.amount;
+      bucket.investment += tx.amount;
+    }
+
+    monthBuckets.set(tx.monthKey, bucket);
+  }
+
+  const totalSavedAndInvested = saving + investment;
+  const netCashflow = income - expense - totalSavedAndInvested;
+  const savingRate = income > 0 ? (totalSavedAndInvested / income) * 100 : 0;
+  const activeCount = Math.max(activeMonths.size, 1);
+
+  const expenseBreakdown = Array.from(expenseMap.entries())
+    .map(([category, amount]) => ({
+      category,
+      amount,
+      percentage: expense > 0 ? (amount / expense) * 100 : 0,
+      group: resolveCategoryGroup(category, budgets),
+    }))
+    .sort((a, b) => b.amount - a.amount);
+
+  const incomeBreakdown = Array.from(incomeMap.entries())
+    .map(([category, amount]) => ({
+      category,
+      amount,
+      percentage: income > 0 ? (amount / income) * 100 : 0,
+    }))
+    .sort((a, b) => b.amount - a.amount);
+
+  const seriesKeys = period === 'all' && monthKeys.length > 12 ? monthKeys.slice(-12) : monthKeys;
+  const monthlySeries: PeriodMonthPoint[] = seriesKeys.map((k) => {
+    const b = monthBuckets.get(k) ?? { income: 0, expense: 0, saving: 0, investment: 0 };
+    const savedInv = b.saving + b.investment;
+    return {
+      monthKey: k,
+      label: formatShortMonthLabel(k),
+      income: b.income,
+      expense: b.expense,
+      saving: b.saving,
+      investment: b.investment,
+      totalSavedAndInvested: savedInv,
+      netCashflow: b.income - b.expense - savedInv,
+    };
+  });
+
+  return {
+    period,
+    title,
+    subtitle,
+    monthKeys,
+    monthCount: activeMonths.size,
+    income,
+    expense,
+    saving,
+    investment,
+    totalSavedAndInvested,
+    netCashflow,
+    savingRate,
+    avgMonthlyIncome: Math.round(income / activeCount),
+    avgMonthlyExpense: Math.round(expense / activeCount),
+    needsSpent,
+    wantsSpent,
+    expenseBreakdown,
+    incomeBreakdown,
+    monthlySeries,
+    transactionCount: filteredTransactions.length,
+    filteredTransactions,
   };
 }
 

@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownLeft,
+  CalendarRange,
+  FileBarChart2,
   Plus,
   Radio,
   Rocket,
@@ -11,6 +13,7 @@ import {
   Vault,
 } from 'lucide-react';
 import { MonthSwitcher } from '../components/MonthSwitcher';
+import { computePeriodSummary } from '../lib/analytics';
 import { BankLogoBadge, getCategoryVisual, getMemberVisual } from '../lib/categoryIcons';
 import {
   formatCompactIDR,
@@ -18,9 +21,12 @@ import {
   formatIDR,
 } from '../lib/formatters';
 import {
+  Budget,
   BudgetStatus,
   Family,
   MonthlySummary,
+  RecapPeriod,
+  STARTER_BUDGETS,
   Transaction,
   TransactionType,
   TYPE_LABELS,
@@ -32,6 +38,7 @@ interface DashboardViewProps {
   onChangeMonth: (nextMonth: string) => void;
   summary: MonthlySummary;
   transactions: Transaction[];
+  budgets: Budget[];
   budgetStatuses: BudgetStatus[];
   hasSetupData: boolean;
   lastSyncedAt: Date | null;
@@ -39,7 +46,15 @@ interface DashboardViewProps {
   onOpenNewTx: (defaultType?: TransactionType) => void;
   onEditTx: (tx: Transaction) => void;
   onGoToBudgets: () => void;
+  onGoToReports: () => void;
 }
+
+const PERIOD_TABS: { id: RecapPeriod; label: string }[] = [
+  { id: '3m', label: '3 Bulan' },
+  { id: '6m', label: '6 Bulan' },
+  { id: '1y', label: 'Tahunan' },
+  { id: 'all', label: 'Keseluruhan' },
+];
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   family,
@@ -47,6 +62,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onChangeMonth,
   summary,
   transactions,
+  budgets,
   budgetStatuses,
   hasSetupData,
   lastSyncedAt,
@@ -54,11 +70,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenNewTx,
   onEditTx,
   onGoToBudgets,
+  onGoToReports,
 }) => {
+  const [recapPeriod, setRecapPeriod] = useState<RecapPeriod>('3m');
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
   const [memberFilter, setMemberFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [seeding, setSeeding] = useState(false);
+
+  const periodSummary = useMemo(
+    () => computePeriodSummary(transactions, budgets, recapPeriod, selectedMonth),
+    [transactions, budgets, recapPeriod, selectedMonth]
+  );
+
+  const periodMaxVal = useMemo(
+    () =>
+      periodSummary.monthlySeries.reduce(
+        (max, m) => Math.max(max, m.income, m.expense, m.totalSavedAndInvested),
+        1
+      ),
+    [periodSummary]
+  );
 
   const monthTransactions = useMemo(() => {
     return transactions
@@ -173,7 +205,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Pasang Template Sehat
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                5 pos anggaran + 2 target dana awal
+                {STARTER_BUDGETS.length} pos anggaran + 2 target dana awal
               </p>
             </div>
           </div>
@@ -406,6 +438,187 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Multi-Period & Overall Financial Recap (3M / 6M / Yearly / All-Time) */}
+      <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-950/80 text-[#0052CC] dark:text-sky-400 flex items-center justify-center shrink-0">
+              <CalendarRange className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  {periodSummary.title}
+                </h2>
+                <button
+                  type="button"
+                  onClick={onGoToReports}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#005CE6] dark:text-sky-400 hover:underline whitespace-nowrap"
+                >
+                  <FileBarChart2 className="w-3.5 h-3.5" />
+                  <span>Laporan &amp; Unduh</span>
+                </button>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                {periodSummary.subtitle} · {periodSummary.transactionCount} transaksi · Sinkron realtime
+              </p>
+            </div>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Periode rekap keuangan"
+            className="flex items-center gap-1 p-1 rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 overflow-x-auto no-scrollbar shrink-0"
+          >
+            {PERIOD_TABS.map((tab) => {
+              const active = recapPeriod === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setRecapPeriod(tab.id)}
+                  className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-gradient-to-r from-[#0052CC] to-[#007BFF] text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 p-3.5 sm:p-4 space-y-1 min-w-0">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+              Total Pendapatan
+            </p>
+            <p className="font-mono text-sm sm:text-base lg:text-lg font-bold text-green-600 dark:text-green-400 truncate tabular-nums">
+              {formatIDR(periodSummary.income)}
+            </p>
+            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+              Rata-rata {formatCompactIDR(periodSummary.avgMonthlyIncome)}/bln
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 p-3.5 sm:p-4 space-y-1 min-w-0">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+              Total Pengeluaran
+            </p>
+            <p className="font-mono text-sm sm:text-base lg:text-lg font-bold text-rose-600 dark:text-rose-400 truncate tabular-nums">
+              {formatIDR(periodSummary.expense)}
+            </p>
+            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+              Rata-rata {formatCompactIDR(periodSummary.avgMonthlyExpense)}/bln
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 p-3.5 sm:p-4 space-y-1 min-w-0">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+              Tabungan + Investasi
+            </p>
+            <p className="font-mono text-sm sm:text-base lg:text-lg font-bold text-amber-600 dark:text-amber-400 truncate tabular-nums">
+              {formatIDR(periodSummary.totalSavedAndInvested)}
+            </p>
+            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+              Rasio simpan {periodSummary.savingRate.toFixed(1)}%
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 p-3.5 sm:p-4 space-y-1 min-w-0">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+              Sisa / Kas Bersih
+            </p>
+            <p
+              className={`font-mono text-sm sm:text-base lg:text-lg font-bold truncate tabular-nums ${
+                periodSummary.netCashflow >= 0
+                  ? 'text-[#0052CC] dark:text-sky-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {formatIDR(periodSummary.netCashflow)}
+            </p>
+            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+              {periodSummary.monthCount} bulan tercatat
+            </p>
+          </div>
+        </div>
+
+        {/* Monthly Breakdown Strip inside Selected Period */}
+        {periodSummary.monthlySeries.length > 0 && (
+          <div className="pt-1 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="font-semibold text-slate-700 dark:text-slate-300">
+                Rincian Bulanan ({periodSummary.monthlySeries.length} bulan)
+              </span>
+              <div className="flex items-center gap-3 font-medium">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-xs bg-green-500" /> Masuk
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-xs bg-amber-500" /> Keluar
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-xs bg-[#0066EE]" /> Simpan
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto no-scrollbar">
+              <div
+                className="grid gap-2 min-w-[320px]"
+                style={{
+                  gridTemplateColumns: `repeat(${periodSummary.monthlySeries.length}, minmax(56px, 1fr))`,
+                }}
+              >
+                {periodSummary.monthlySeries.map((pt) => {
+                  const hasAny = pt.income > 0 || pt.expense > 0 || pt.totalSavedAndInvested > 0;
+                  const hInc = hasAny ? Math.max(8, Math.round((pt.income / periodMaxVal) * 52)) : 4;
+                  const hExp = hasAny ? Math.max(8, Math.round((pt.expense / periodMaxVal) * 52)) : 4;
+                  const hSav = hasAny
+                    ? Math.max(8, Math.round((pt.totalSavedAndInvested / periodMaxVal) * 52))
+                    : 4;
+                  return (
+                    <div
+                      key={pt.monthKey}
+                      className="rounded-xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800 px-2 py-2.5 flex flex-col items-center gap-1.5"
+                    >
+                      <div className="h-14 flex items-end justify-center gap-1">
+                        <span
+                          className="w-2 rounded-t bg-green-500 transition-all"
+                          style={{ height: `${hInc}px`, opacity: pt.income > 0 ? 1 : 0.2 }}
+                          title={`Masuk: ${formatIDR(pt.income)}`}
+                        />
+                        <span
+                          className="w-2 rounded-t bg-amber-500 transition-all"
+                          style={{ height: `${hExp}px`, opacity: pt.expense > 0 ? 1 : 0.2 }}
+                          title={`Keluar: ${formatIDR(pt.expense)}`}
+                        />
+                        <span
+                          className="w-2 rounded-t bg-[#0066EE] transition-all"
+                          style={{
+                            height: `${hSav}px`,
+                            opacity: pt.totalSavedAndInvested > 0 ? 1 : 0.2,
+                          }}
+                          title={`Simpan: ${formatIDR(pt.totalSavedAndInvested)}`}
+                        />
+                      </div>
+                      <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        {pt.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Transaction History */}
       <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-4">
