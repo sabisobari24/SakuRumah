@@ -249,13 +249,21 @@ export const EWALLET_ACCOUNTS: string[] = [
   'ShopeePay',
 ];
 
-export const ACCOUNTS: string[] = [...BANK_ACCOUNTS, ...EWALLET_ACCOUNTS];
+export const CASH_ACCOUNTS: string[] = [
+  'Cash',
+];
+
+export const ACCOUNTS: string[] = [
+  ...BANK_ACCOUNTS,
+  ...EWALLET_ACCOUNTS,
+  ...CASH_ACCOUNTS,
+];
 
 export interface BankMeta {
   code: string;
   fullName: string;
   tagline: string;
-  kind: 'bank' | 'ewallet';
+  kind: 'bank' | 'ewallet' | 'cash';
   accentBg: string;
   accentBorder: string;
   accentText: string;
@@ -324,6 +332,15 @@ export const BANK_METADATA: Record<string, BankMeta> = {
     accentBg: 'bg-orange-50/80 dark:bg-orange-950/30',
     accentBorder: 'border-[#EE4D2D] dark:border-orange-400',
     accentText: 'text-[#EE4D2D] dark:text-orange-300',
+  },
+  Cash: {
+    code: 'Cash',
+    fullName: 'Cash / Tunai',
+    tagline: 'Uang Tunai',
+    kind: 'cash',
+    accentBg: 'bg-emerald-50/80 dark:bg-emerald-950/30',
+    accentBorder: 'border-emerald-600 dark:border-emerald-400',
+    accentText: 'text-emerald-700 dark:text-emerald-300',
   },
 };
 

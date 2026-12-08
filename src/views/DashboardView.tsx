@@ -720,6 +720,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       : 'text-[#005CE6] dark:text-sky-400';
 
               const sign = tx.type === 'income' ? '+' : '-';
+              const memberVis = getMemberVisual(tx.memberName);
+              const MemberIcon = memberVis.icon;
 
               return (
                 <button
@@ -728,19 +730,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => onEditTx(tx)}
                   className="w-full py-3 px-2 -mx-2 rounded-2xl flex items-center justify-between gap-2.5 text-left hover:bg-[#F4F7FC] dark:hover:bg-slate-800/50 transition-colors min-h-[64px]"
                 >
-                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
                     {renderCategoryIcon(tx.category)}
                     <div className="min-w-0">
                       <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                         {tx.category}
                       </p>
-                      <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        <span>{TYPE_LABELS[tx.type]}</span>
-                        <span aria-hidden="true"> · </span>
-                        <span>{tx.memberName}</span>
-                        <span aria-hidden="true"> · </span>
+                      {tx.note?.trim() && (
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 line-clamp-2 mt-0.5 leading-snug">
+                          {tx.note}
+                        </p>
+                      )}
+                      <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
+                        <span className={`inline-flex items-center gap-1 font-semibold ${memberVis.textClass}`}>
+                          <MemberIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{tx.memberName}</span>
+                        </span>
+                        <span aria-hidden="true">·</span>
                         <span>{tx.account}</span>
-                        <span aria-hidden="true"> · </span>
+                        <span aria-hidden="true">·</span>
                         <span>{formatDateID(tx.date)}</span>
                       </p>
                     </div>

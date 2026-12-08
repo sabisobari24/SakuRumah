@@ -247,7 +247,7 @@ export function getAccountVisual(account: string): {
   bgClass: string;
   textClass: string;
 } {
-  if (account === 'Tunai') {
+  if (account === 'Cash' || account === 'Tunai') {
     return {
       icon: Banknote,
       bgClass: 'bg-emerald-100 dark:bg-emerald-950/80',
@@ -570,6 +570,44 @@ export const BankLogoBadge: React.FC<{ bank: string; size?: 'sm' | 'md' }> = ({
             fill="#1E293B"
           >
             Pay
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (bank === 'Cash' || bank === 'Tunai') {
+    return (
+      <div
+        className={`${box} bg-white border border-slate-200/90 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs px-1`}
+        aria-label="Logo Cash Tunai"
+      >
+        <svg viewBox="0 0 72 38" className="w-full h-full">
+          <rect x="6" y="7" width="60" height="24" rx="5" fill="#10B981" />
+          <rect x="9.5" y="10.5" width="53" height="17" rx="3" fill="none" stroke="#FFFFFF" strokeWidth="1.4" strokeOpacity="0.65" />
+          <circle cx="20" cy="19" r="5" fill="#FFFFFF" fillOpacity="0.22" />
+          <text
+            x="20"
+            y="21.5"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="800"
+            fontSize="7.5"
+            fill="#FFFFFF"
+          >
+            Rp
+          </text>
+          <text
+            x="45"
+            y="22.5"
+            textAnchor="middle"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            fontWeight="900"
+            fontSize="11"
+            letterSpacing="0.5"
+            fill="#FFFFFF"
+          >
+            CASH
           </text>
         </svg>
       </div>

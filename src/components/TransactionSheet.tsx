@@ -25,6 +25,7 @@ import {
   BANK_ACCOUNTS,
   BANK_METADATA,
   BudgetStatus,
+  CASH_ACCOUNTS,
   EWALLET_ACCOUNTS,
   EXPENSE_CATEGORIES,
   Goal,
@@ -435,10 +436,10 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
             </div>
           </div>
 
-          {/* Interactive Bank & Digital Wallet Selector */}
+          {/* Interactive Bank, Digital Wallet & Cash Selector */}
           <div className="space-y-3">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Sumber Dana (Bank &amp; Dompet Digital)
+              Sumber Dana (Bank, Dompet Digital &amp; Cash)
             </label>
 
             <div className="space-y-2">
@@ -530,6 +531,55 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
                         <CheckCircle2
                           className={`w-4 h-4 shrink-0 ${
                             meta ? meta.accentText : 'text-[#005CE6]'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Uang Tunai
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {CASH_ACCOUNTS.map((cash) => {
+                  const meta = BANK_METADATA[cash];
+                  const selected = account === cash;
+                  return (
+                    <button
+                      key={cash}
+                      type="button"
+                      onClick={() => setAccount(cash)}
+                      className={`min-h-[60px] px-3 py-2 rounded-2xl border flex items-center justify-between gap-2 text-left transition-all active:scale-[0.97] ${
+                        selected
+                          ? `${meta?.accentBorder || 'border-emerald-600'} ${meta?.accentBg || 'bg-emerald-50/70 dark:bg-emerald-950/40'} border-2 shadow-sm`
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-emerald-400 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <BankLogoBadge bank={cash} size="md" />
+                        <div className="min-w-0">
+                          <p
+                            className={`text-xs font-extrabold truncate ${
+                              selected && meta
+                                ? meta.accentText
+                                : 'text-slate-900 dark:text-white'
+                            }`}
+                          >
+                            {meta ? meta.fullName : cash}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                            {meta?.tagline}
+                          </p>
+                        </div>
+                      </div>
+                      {selected && (
+                        <CheckCircle2
+                          className={`w-4 h-4 shrink-0 ${
+                            meta ? meta.accentText : 'text-emerald-600'
                           }`}
                         />
                       )}
