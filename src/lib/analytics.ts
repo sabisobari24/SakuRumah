@@ -15,6 +15,7 @@ import {
   TYPE_LABELS,
 } from '../types/finance';
 import {
+  formatIDR,
   formatMonthLabel,
   formatShortMonthLabel,
   getDaysRemainingInMonth,
@@ -358,10 +359,10 @@ export function computeHealthCheck(
       targetLabel: '0 pos melebihi batas',
       advice:
         budgetStatuses.length === 0
-          ? 'Buat pos anggaran bulanan untuk mengaktifkan pengingat otomatis.'
+          ? 'Buat pos anggaran bulanan agar pengeluaran setiap kategori lebih terkontrol.'
           : exceededCount === 0
             ? 'Seluruh pos pengeluaran terjaga di bawah pagu bulan ini.'
-            : 'Evaluasi pos yang melewati batas dan manfaatkan peringatan dini.',
+            : 'Evaluasi pos yang melewati batas agar pengeluaran tetap terkendali.',
     },
     {
       id: 'wealth-reserve',
@@ -386,6 +387,127 @@ export function computeHealthCheck(
     statusLabel,
     pillars,
   };
+}
+
+export interface FinancialAdviceItem {
+  id: string;
+  priority: 'urgent' | 'action' | 'positive';
+  title: string;
+  recommendation: string;
+  actionType?: 'income' | 'saving' | 'investment' | 'budget' | 'goals';
+  actionLabel?: string;
+}
+
+export function computeFinancialActionPlan(
+  summary: MonthlySummary,
+  budgetStatuses: BudgetStatus[],
+  goals: Goal[],
+  family: Family
+): FinancialAdviceItem[] {
+  const items: FinancialAdviceItem[] = [];
+  const exceeded = budgetStatuses.filter((b) => b.severity === 'exceeded');
+  const warnings = budgetStatuses.filter((b) => b.severity === 'warning');
+
+  if (exceeded.length > 0) {
+    const top = exceeded[0];
+    items.push({
+      id: 'budget-exceeded',
+      priority: 'urgent',
+      title: `Kendalikan Pos ${top.budget.category}`,
+      recommendation: `Pengeluaran sudah ${top.percentage.toFixed(0)}% (lebih ${formatIDR(Math.abs(top.remaining))}). Tahan transaksi di pos ini dan alihkan dari pos keinginan yang masih longgar.`,
+    });
+  } else if (warnings.length > 0) {
+    const top = warnings[0];
+    items.push({
+      id: 'budget-warning',
+      priority: 'action',
+      title: `Jaga Batas ${top.budget.category}`,
+      recommendation: `Sudah terpakai ${top.percentage.toFixed(0)}% dengan sisa ${formatIDR(top.remaining)}. Batasi belanja maksimal ${formatIDR(top.dailyAllowance)}/hari hingga akhir bulan.`,
+    });
+  }
+
+  if (summary.income === 0) {
+    items.push({
+      id: 'missing-income',
+      priority: 'action',
+      title: 'Catat Pemasukan Bulan Ini',
+      recommendation:
+        'Tambahkan pendapatan keluarga agar raport rasio kebutuhan, keinginan, dan target tabungan terhitung akurat.',
+      actionType: 'income',
+      actionLabel: 'Catat Pendapatan',
+    });
+  } else if (summary.netCashflow < 0) {
+    items.push({
+      id: 'negative-cashflow',
+      priority: 'urgent',
+      title: `Kas Bersih Defisit ${formatIDR(Math.abs(summary.netCashflow))}`,
+      recommendation: `Total pengeluaran & simpanan melampaui pemasukan. Kurangi pos Keinginan (${formatIDR(summary.wantsSpent)}) agar kas kembali positif.`,
+    });
+  } else if (summary.wantsActualPct > family.wantsRatio) {
+    const overAmount = Math.max(
+      0,
+      Math.round(summary.wantsSpent - (summary.income * family.wantsRatio) / 100)
+    );
+    items.push({
+      id: 'wants-high',
+      priority: 'action',
+      title: `Porsi Keinginan ${summary.wantsActualPct.toFixed(0)}% (Target ${family.wantsRatio}%)`,
+      recommendation: `Hemat sekitar ${formatIDR(overAmount)} pada kategori gaya hidup atau hiburan agar alokasi pengeluaran tetap sehat.`,
+    });
+  }
+
+  if (summary.income > 0 && summary.savingRate < family.savingInvestRatio) {
+    const shortfall = Math.max(
+      0,
+      Math.round((summary.income * family.savingInvestRatio) / 100 - summary.totalSavedAndInvested)
+    );
+    items.push({
+      id: 'boost-saving',
+      priority: 'action',
+      title: `Kejar Target Simpan ${family.savingInvestRatio}%`,
+      recommendation: `Saat ini baru tersisih ${summary.savingRate.toFixed(1)}%. Sisihkan ${formatIDR(shortfall)} lagi ke Tabungan atau Investasi keluarga.`,
+      actionType: 'saving',
+      actionLabel: 'Setor Tabungan',
+    });
+  }
+
+  if (budgetStatuses.length === 0) {
+    items.push({
+      id: 'add-budgets',
+      priority: 'action',
+      title: 'Buat Pos Pagu Pengeluaran',
+      recommendation:
+        'Tambahkan pagu per kategori agar batas belanja harian keluarga terpantau otomatis.',
+      actionType: 'budget',
+      actionLabel: 'Tambah Pos',
+    });
+  } else if (goals.length === 0) {
+    items.push({
+      id: 'add-goals',
+      priority: 'action',
+      title: 'Siapkan Target Dana Darurat',
+      recommendation:
+        'Buat target tabungan atau investasi agar sisa kas bulanan tersimpan terarah untuk masa depan keluarga.',
+      actionType: 'goals',
+      actionLabel: 'Atur Target',
+    });
+  }
+
+  if (items.length === 0) {
+    items.push({
+      id: 'all-healthy',
+      priority: 'positive',
+      title: 'Keuangan Keluarga Sangat Sehat',
+      recommendation:
+        summary.netCashflow > 0
+          ? `Semua pos aman dan kas masih surplus ${formatIDR(summary.netCashflow)}. Anda bisa menambah porsi investasi atau mempercepat target tabungan keluarga.`
+          : 'Semua indikator raport terpenuhi dan pengeluaran berada di bawah pagu. Pertahankan pola belanja dan pencatatan rutin ini.',
+      actionType: summary.netCashflow > 0 ? 'investment' : undefined,
+      actionLabel: summary.netCashflow > 0 ? 'Tambah Investasi' : undefined,
+    });
+  }
+
+  return items.slice(0, 3);
 }
 
 export interface ProjectionPoint {

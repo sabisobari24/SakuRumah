@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Bell,
-  BellRing,
+  ArrowRight,
+  Award,
   CheckCircle2,
+  Lightbulb,
   Loader2,
   Pencil,
   Plus,
@@ -14,40 +15,45 @@ import {
 } from 'lucide-react';
 import { InteractiveCategoryPicker } from '../components/InteractiveSelect';
 import { NewBudgetInput } from '../hooks/useFamilyFinance';
+import { computeFinancialActionPlan, computeHealthCheck } from '../lib/analytics';
 import { getCategoryVisual } from '../lib/categoryIcons';
 import { formatIDR, formatMonthLabel, formatNumberInput, parseNumberInput } from '../lib/formatters';
-import {
-  getNotificationPermissionStatus,
-  requestNotificationPermission,
-  sendBudgetNotification,
-} from '../lib/notifications';
 import {
   Budget,
   BudgetGroup,
   BudgetStatus,
   EXPENSE_CATEGORIES,
+  Family,
+  Goal,
+  MonthlySummary,
   STARTER_BUDGETS,
-  UserProfile,
+  TransactionType,
 } from '../types/finance';
 
 interface BudgetViewProps {
   selectedMonth: string;
+  family: Family;
+  summary: MonthlySummary;
+  goals: Goal[];
   budgetStatuses: BudgetStatus[];
-  profile: UserProfile | null;
   onSaveBudget: (input: NewBudgetInput, existing?: Budget) => Promise<void>;
   onDeleteBudget: (budgetId: string) => Promise<void>;
-  onUpdateReminderPrefs: (enabled: boolean, time: string) => Promise<void>;
   onApplyStarterPlan: () => Promise<void>;
+  onOpenNewTx: (defaultType?: TransactionType) => void;
+  onGoToGoals: () => void;
 }
 
 export const BudgetView: React.FC<BudgetViewProps> = ({
   selectedMonth,
+  family,
+  summary,
+  goals,
   budgetStatuses,
-  profile,
   onSaveBudget,
   onDeleteBudget,
-  onUpdateReminderPrefs,
   onApplyStarterPlan,
+  onOpenNewTx,
+  onGoToGoals,
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
@@ -58,9 +64,15 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const [permStatus, setPermStatus] = useState(getNotificationPermissionStatus());
-  const [reminderTime, setReminderTime] = useState(profile?.reminderTime || '20:00');
-  const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
+  const healthCheck = useMemo(
+    () => computeHealthCheck(summary, budgetStatuses, goals, family),
+    [summary, budgetStatuses, goals, family]
+  );
+
+  const actionPlan = useMemo(
+    () => computeFinancialActionPlan(summary, budgetStatuses, goals, family),
+    [summary, budgetStatuses, goals, family]
+  );
 
   const openCreateModal = () => {
     setFormError(null);
@@ -106,33 +118,41 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     }
   };
 
-  const handleEnableNotifications = async () => {
-    const status = await requestNotificationPermission();
-    setPermStatus(status);
-    if (status === 'granted') {
-      await onUpdateReminderPrefs(true, reminderTime);
-      await sendBudgetNotification('Notifikasi SakuRumah Aktif', 'Pengingat anggaran aktif.');
-      setNotifFeedback('Notifikasi aktif.');
-    } else if (status === 'denied') {
-      setNotifFeedback('Izin diblokir browser.');
+  const handleActionClick = (actionType?: 'income' | 'saving' | 'investment' | 'budget' | 'goals') => {
+    if (!actionType) return;
+    if (actionType === 'budget') {
+      openCreateModal();
+    } else if (actionType === 'goals') {
+      onGoToGoals();
     } else {
-      setNotifFeedback('Browser belum mendukung.');
+      onOpenNewTx(actionType);
     }
-  };
-
-  const handleTestNotification = async () => {
-    const alertCount = budgetStatuses.filter((b) => b.severity !== 'safe').length;
-    const body =
-      alertCount > 0
-        ? `${alertCount} pos mendekati/melewati target.`
-        : `Semua pos ${formatMonthLabel(selectedMonth)} aman.`;
-    const sent = await sendBudgetNotification('Pengingat SakuRumah', body);
-    setNotifFeedback(sent ? 'Notifikasi uji dikirim.' : 'Aktifkan izin notifikasi dahulu.');
   };
 
   const totalBudget = budgetStatuses.reduce((acc, b) => acc + b.budget.limitAmount, 0);
   const totalSpent = budgetStatuses.reduce((acc, b) => acc + b.spent, 0);
   const alerts = budgetStatuses.filter((b) => b.severity !== 'safe');
+
+  const statusTone =
+    healthCheck.statusLabel === 'Sehat'
+      ? {
+          iconBg: 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400',
+          badgeText: 'text-emerald-600 dark:text-emerald-400',
+          Icon: Award,
+        }
+      : healthCheck.statusLabel === 'Perlu Penyesuaian'
+        ? {
+            iconBg: 'bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400',
+            badgeText: 'text-amber-600 dark:text-amber-400',
+            Icon: AlertTriangle,
+          }
+        : {
+            iconBg: 'bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400',
+            badgeText: 'text-rose-600 dark:text-rose-400',
+            Icon: AlertTriangle,
+          };
+
+  const StatusIcon = statusTone.Icon;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -151,74 +171,138 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        {/* Status Raport Keuangan Keluarga & Saran Terbaik */}
         <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-950 text-[#005CE6] dark:text-sky-400 flex items-center justify-center shrink-0">
-              <BellRing className="w-5 h-5" />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${statusTone.iconBg}`}>
+                <StatusIcon className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                  Status Raport Keuangan Keluarga
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {formatMonthLabel(selectedMonth)} · {healthCheck.passedCount}/{healthCheck.totalCount} indikator sehat
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                Pengingat Anggaran
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Status:{' '}
-                <strong className="text-slate-900 dark:text-white">
-                  {permStatus === 'granted' ? 'Aktif' : permStatus === 'denied' ? 'Diblokir' : 'Belum Aktif'}
-                </strong>
-              </p>
-            </div>
+
+            <span className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold whitespace-nowrap ${statusTone.badgeText}`}>
+              <StatusIcon className="w-4 h-4 shrink-0" />
+              <span>{healthCheck.statusLabel}</span>
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="time"
-              value={reminderTime}
-              onChange={(e) => {
-                setReminderTime(e.target.value);
-                void onUpdateReminderPrefs(profile?.reminderEnabled ?? true, e.target.value);
-              }}
-              aria-label="Jam pengingat"
-              className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F7FC] dark:bg-slate-950 px-3 text-xs font-mono font-semibold text-slate-900 dark:text-white"
-            />
-
-            {permStatus !== 'granted' ? (
-              <button
-                type="button"
-                onClick={() => void handleEnableNotifications()}
-                className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] text-white text-xs font-semibold px-4 py-2 whitespace-nowrap"
+          {/* 4 Pillar Indicators */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {healthCheck.pillars.map((pillar) => (
+              <div
+                key={pillar.id}
+                className="rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 px-3.5 py-2.5 space-y-0.5 min-w-0"
               >
-                <Bell className="w-4 h-4" />
-                <span>Aktifkan Notifikasi</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleTestNotification()}
-                className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-blue-50 dark:bg-slate-950 text-[#0052CC] dark:text-sky-300 text-xs font-semibold px-4 py-2 whitespace-nowrap"
-              >
-                <BellRing className="w-4 h-4" />
-                <span>Uji Notifikasi</span>
-              </button>
-            )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white min-w-0">
+                    {pillar.passed ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    )}
+                    <span className="truncate">{pillar.title}</span>
+                  </span>
+                </div>
+                <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300 pl-5 truncate tabular-nums">
+                  {pillar.actualLabel} · {pillar.targetLabel}
+                </p>
+              </div>
+            ))}
           </div>
 
-          {notifFeedback && (
-            <p className="text-xs font-medium text-green-600 dark:text-green-400">
-              {notifFeedback}
-            </p>
-          )}
+          {/* Saran & Tindakan Terbaik */}
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
+              <h3 className="font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                Saran &amp; Tindakan Terbaik
+              </h3>
+            </div>
+
+            <div className="space-y-2">
+              {actionPlan.map((item) => {
+                const boxStyle =
+                  item.priority === 'urgent'
+                    ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/80'
+                    : item.priority === 'positive'
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80'
+                      : 'bg-blue-50/60 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-800/80';
+
+                const titleColor =
+                  item.priority === 'urgent'
+                    ? 'text-rose-800 dark:text-rose-200'
+                    : item.priority === 'positive'
+                      ? 'text-emerald-800 dark:text-emerald-200'
+                      : 'text-[#0052CC] dark:text-sky-300';
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`rounded-2xl border px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${boxStyle}`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className={`text-xs font-bold ${titleColor}`}>{item.title}</p>
+                      <p className="text-[11px] sm:text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {item.recommendation}
+                      </p>
+                    </div>
+                    {item.actionType && item.actionLabel && (
+                      <button
+                        type="button"
+                        onClick={() => handleActionClick(item.actionType)}
+                        className="min-h-[38px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-[#0052CC] dark:text-sky-300 inline-flex items-center gap-1 hover:border-[#005CE6] whitespace-nowrap shrink-0 self-start sm:self-center"
+                      >
+                        <span>{item.actionLabel}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
+        {/* Summary Card */}
         <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-[#0052CC] to-[#0EA5E9] text-white p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-md">
           <div>
             <p className="text-xs font-medium text-blue-100">Terpakai / Total Pagu</p>
-            <p className="font-mono text-xl sm:text-2xl font-bold mt-1 break-words">
+            <p className="font-mono text-xl sm:text-2xl font-bold mt-1 break-words tabular-nums">
               {formatIDR(totalSpent)}{' '}
               <span className="text-xs sm:text-sm font-normal text-blue-100">/ {formatIDR(totalBudget)}</span>
             </p>
           </div>
 
-          <div className="text-xs font-semibold flex items-center gap-2">
+          <div className="space-y-2 border-t border-white/15 pt-3 text-xs">
+            <div className="flex items-center justify-between gap-2 text-blue-100">
+              <span>Kebutuhan ({family.needsRatio}%)</span>
+              <span className="font-mono font-bold text-white tabular-nums">
+                {summary.needsActualPct.toFixed(0)}% · {formatIDR(summary.needsSpent)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-blue-100">
+              <span>Keinginan ({family.wantsRatio}%)</span>
+              <span className="font-mono font-bold text-white tabular-nums">
+                {summary.wantsActualPct.toFixed(0)}% · {formatIDR(summary.wantsSpent)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-blue-100">
+              <span>Tabungan + Inv ({family.savingInvestRatio}%)</span>
+              <span className="font-mono font-bold text-[#FACC15] tabular-nums">
+                {summary.savingInvestActualPct.toFixed(0)}% · {formatIDR(summary.totalSavedAndInvested)}
+              </span>
+            </div>
+          </div>
+
+          <div className="text-xs font-semibold flex items-center gap-2 pt-1">
             {alerts.length === 0 ? (
               <>
                 <CheckCircle2 className="w-4 h-4 text-green-300 shrink-0" />
@@ -327,10 +411,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
 
                 <div className="space-y-1.5">
                   <div className="flex items-baseline justify-between gap-2 text-xs">
-                    <span className="font-mono font-bold text-slate-900 dark:text-white truncate">
+                    <span className="font-mono font-bold text-slate-900 dark:text-white truncate tabular-nums">
                       {formatIDR(spent)}
                     </span>
-                    <span className="font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                    <span className="font-mono text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
                       {formatIDR(budget.limitAmount)} ({percentage.toFixed(0)}%)
                     </span>
                   </div>
@@ -349,7 +433,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       : `Lebih ${formatIDR(Math.abs(remaining))}`}
                   </span>
                   {dailyAllowance > 0 && (
-                    <span className="font-mono shrink-0">{formatIDR(dailyAllowance)}/hari</span>
+                    <span className="font-mono shrink-0 tabular-nums">{formatIDR(dailyAllowance)}/hari</span>
                   )}
                 </div>
               </div>

@@ -61,7 +61,6 @@ function FamilyFinanceApp() {
     updateFamilySettings,
     updateFamilyMemberLabels,
     updateUserMemberRole,
-    updateReminderPreferences,
     applyStarterPlan,
     createInviteCode,
     joinFamilyByCode,
@@ -340,12 +339,15 @@ function FamilyFinanceApp() {
             {activeTab === 'budgets' && (
               <BudgetView
                 selectedMonth={selectedMonth}
+                family={family}
+                summary={summary}
+                goals={goals}
                 budgetStatuses={budgetStatuses}
-                profile={profile}
                 onSaveBudget={saveBudget}
                 onDeleteBudget={deleteBudget}
-                onUpdateReminderPrefs={updateReminderPreferences}
                 onApplyStarterPlan={applyStarterPlan}
+                onOpenNewTx={(t) => handleOpenNewTx(t)}
+                onGoToGoals={() => setActiveTab('goals')}
               />
             )}
 
