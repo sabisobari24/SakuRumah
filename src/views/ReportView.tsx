@@ -434,10 +434,20 @@ export const ReportView: React.FC<ReportViewProps> = ({
         <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-              Kesehatan Kas
+              Raport Kas Keluarga
             </h2>
-            <span className="text-xs font-bold text-green-600 dark:text-green-400 whitespace-nowrap">
-              {healthCheck.statusLabel} ({healthCheck.passedCount}/{healthCheck.totalCount})
+            <span
+              className={`text-xs font-extrabold whitespace-nowrap ${
+                healthCheck.grade === 'A'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : healthCheck.grade === 'B'
+                    ? 'text-[#005CE6] dark:text-sky-400'
+                    : healthCheck.grade === 'C'
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              Nilai {healthCheck.grade} · {healthCheck.gradeLabel}
             </span>
           </div>
 

@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  Award,
   CheckCircle2,
   Lightbulb,
   Loader2,
@@ -118,13 +117,23 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     }
   };
 
-  const handleActionClick = (actionType?: 'income' | 'saving' | 'investment' | 'budget' | 'goals') => {
+  const handleActionClick = (
+    actionType?: 'income' | 'saving' | 'investment' | 'budget' | 'goals' | 'edit-budget',
+    budgetId?: string
+  ) => {
     if (!actionType) return;
-    if (actionType === 'budget') {
+    if (actionType === 'edit-budget' && budgetId) {
+      const target = budgetStatuses.find((b) => b.budget.id === budgetId);
+      if (target) {
+        openEditModal(target.budget);
+        return;
+      }
+      openCreateModal();
+    } else if (actionType === 'budget') {
       openCreateModal();
     } else if (actionType === 'goals') {
       onGoToGoals();
-    } else {
+    } else if (actionType !== 'edit-budget') {
       onOpenNewTx(actionType);
     }
   };
@@ -133,26 +142,43 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const totalSpent = budgetStatuses.reduce((acc, b) => acc + b.spent, 0);
   const alerts = budgetStatuses.filter((b) => b.severity !== 'safe');
 
-  const statusTone =
-    healthCheck.statusLabel === 'Sehat'
-      ? {
-          iconBg: 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400',
-          badgeText: 'text-emerald-600 dark:text-emerald-400',
-          Icon: Award,
-        }
-      : healthCheck.statusLabel === 'Perlu Penyesuaian'
-        ? {
-            iconBg: 'bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400',
-            badgeText: 'text-amber-600 dark:text-amber-400',
-            Icon: AlertTriangle,
-          }
-        : {
-            iconBg: 'bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400',
-            badgeText: 'text-rose-600 dark:text-rose-400',
-            Icon: AlertTriangle,
-          };
+  const gradeStyles: Record<
+    'A' | 'B' | 'C' | 'D',
+    {
+      stampBg: string;
+      labelColor: string;
+      activeScale: string;
+      word: string;
+    }
+  > = {
+    A: {
+      stampBg: 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20',
+      labelColor: 'text-emerald-700 dark:text-emerald-400',
+      activeScale: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300',
+      word: 'Sangat Baik',
+    },
+    B: {
+      stampBg: 'bg-[#005CE6] text-white shadow-sm shadow-blue-600/20',
+      labelColor: 'text-[#0052CC] dark:text-sky-400',
+      activeScale: 'bg-blue-50 dark:bg-blue-950/60 border-[#005CE6] text-[#0052CC] dark:text-sky-300',
+      word: 'Baik',
+    },
+    C: {
+      stampBg: 'bg-amber-500 text-white shadow-sm shadow-amber-500/20',
+      labelColor: 'text-amber-700 dark:text-amber-400',
+      activeScale: 'bg-amber-50 dark:bg-amber-950/60 border-amber-500 text-amber-700 dark:text-amber-300',
+      word: 'Buruk',
+    },
+    D: {
+      stampBg: 'bg-rose-600 text-white shadow-sm shadow-rose-600/20',
+      labelColor: 'text-rose-700 dark:text-rose-400',
+      activeScale: 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-700 dark:text-rose-300',
+      word: 'Sangat Buruk',
+    },
+  };
 
-  const StatusIcon = statusTone.Icon;
+  const activeGrade = gradeStyles[healthCheck.grade];
+  const gradeScale: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'C', 'D'];
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -171,94 +197,93 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-        {/* Status Raport Keuangan Keluarga & Saran Terbaik */}
+        {/* Status Nilai Raport A-D & Saran Solusi Singkat */}
         <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${statusTone.iconBg}`}>
-                <StatusIcon className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-                  Status Raport Keuangan Keluarga
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  {formatMonthLabel(selectedMonth)} · {healthCheck.passedCount}/{healthCheck.totalCount} indikator sehat
-                </p>
-              </div>
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <div
+              className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center font-display text-3xl sm:text-4xl font-black shrink-0 tabular-nums ${activeGrade.stampBg}`}
+              aria-label={`Nilai Raport ${healthCheck.grade} (${healthCheck.gradeLabel})`}
+            >
+              {healthCheck.grade}
             </div>
-
-            <span className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold whitespace-nowrap ${statusTone.badgeText}`}>
-              <StatusIcon className="w-4 h-4 shrink-0" />
-              <span>{healthCheck.statusLabel}</span>
-            </span>
-          </div>
-
-          {/* 4 Pillar Indicators */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {healthCheck.pillars.map((pillar) => (
-              <div
-                key={pillar.id}
-                className="rounded-2xl bg-[#F4F7FC] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 px-3.5 py-2.5 space-y-0.5 min-w-0"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white min-w-0">
-                    {pillar.passed ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    ) : (
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    )}
-                    <span className="truncate">{pillar.title}</span>
-                  </span>
-                </div>
-                <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300 pl-5 truncate tabular-nums">
-                  {pillar.actualLabel} · {pillar.targetLabel}
-                </p>
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  Nilai Raport
+                </h2>
+                <span className={`text-xs sm:text-sm font-extrabold ${activeGrade.labelColor}`}>
+                  · {healthCheck.gradeLabel}
+                </span>
               </div>
-            ))}
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {formatMonthLabel(selectedMonth)} · {healthCheck.summaryNote}
+              </p>
+            </div>
           </div>
 
-          {/* Saran & Tindakan Terbaik */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+          {/* 4-Step Grade Scale A - D */}
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+            {gradeScale.map((letter) => {
+              const isCurrent = healthCheck.grade === letter;
+              const style = gradeStyles[letter];
+              return (
+                <div
+                  key={letter}
+                  className={`rounded-xl border px-2 py-2 text-center transition-colors ${
+                    isCurrent
+                      ? `${style.activeScale} font-bold`
+                      : 'border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 text-slate-400 dark:text-slate-500'
+                  }`}
+                >
+                  <p className="font-display text-sm font-black leading-none">{letter}</p>
+                  <p className="text-[10px] mt-1 truncate leading-tight">{style.word}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Saran & Solusi Singkat */}
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
             <div className="flex items-center gap-2">
               <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
               <h3 className="font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                Saran &amp; Tindakan Terbaik
+                Saran &amp; Solusi Singkat
               </h3>
             </div>
 
-            <div className="space-y-2">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {actionPlan.map((item) => {
-                const boxStyle =
-                  item.priority === 'urgent'
-                    ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/80'
-                    : item.priority === 'positive'
-                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80'
-                      : 'bg-blue-50/60 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-800/80';
-
-                const titleColor =
-                  item.priority === 'urgent'
-                    ? 'text-rose-800 dark:text-rose-200'
-                    : item.priority === 'positive'
-                      ? 'text-emerald-800 dark:text-emerald-200'
-                      : 'text-[#0052CC] dark:text-sky-300';
+                const isUrgent = item.priority === 'urgent';
+                const isPositive = item.priority === 'positive';
+                const RowIcon = isUrgent ? AlertTriangle : isPositive ? CheckCircle2 : Lightbulb;
+                const iconTone = isUrgent
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : isPositive
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-[#005CE6] dark:text-sky-400';
 
                 return (
                   <div
                     key={item.id}
-                    className={`rounded-2xl border px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${boxStyle}`}
+                    className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-3"
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className={`text-xs font-bold ${titleColor}`}>{item.title}</p>
-                      <p className="text-[11px] sm:text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                        {item.recommendation}
-                      </p>
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <RowIcon className={`w-4 h-4 mt-0.5 shrink-0 ${iconTone}`} />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                          {item.recommendation}
+                        </p>
+                      </div>
                     </div>
+
                     {item.actionType && item.actionLabel && (
                       <button
                         type="button"
-                        onClick={() => handleActionClick(item.actionType)}
-                        className="min-h-[38px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-[#0052CC] dark:text-sky-300 inline-flex items-center gap-1 hover:border-[#005CE6] whitespace-nowrap shrink-0 self-start sm:self-center"
+                        onClick={() => handleActionClick(item.actionType, item.budgetId)}
+                        className="min-h-[40px] sm:min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFD] dark:bg-slate-950 hover:border-[#005CE6] text-[11px] font-bold text-[#0052CC] dark:text-sky-300 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
                       >
                         <span>{item.actionLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5" />

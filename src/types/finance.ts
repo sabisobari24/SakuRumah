@@ -189,7 +189,12 @@ export interface HealthPillar {
   advice: string;
 }
 
+export type ReportGrade = 'A' | 'B' | 'C' | 'D';
+
 export interface HealthCheckResult {
+  grade: ReportGrade;
+  gradeLabel: 'Sangat Baik' | 'Baik' | 'Buruk' | 'Sangat Buruk';
+  summaryNote: string;
   passedCount: number;
   totalCount: number;
   statusLabel: 'Sehat' | 'Perlu Penyesuaian' | 'Perhatian Khusus';
