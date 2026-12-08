@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Copy,
   Link2,
+  Loader2,
   LogOut,
   Moon,
   Pencil,
@@ -551,9 +552,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="submit"
               disabled={!isOwner || saving || ratioSum !== 100}
-              className="w-full sm:w-auto min-h-[44px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 disabled:opacity-50 text-white text-sm font-semibold px-6 py-2.5 shadow-sm shadow-blue-600/20"
+              className="w-full sm:w-auto min-h-[44px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 disabled:opacity-50 text-white text-sm font-semibold px-6 py-2.5 shadow-sm shadow-blue-600/20 inline-flex items-center justify-center gap-2"
             >
-              {saving ? 'Menyimpan...' : 'Simpan Profil & Rasio'}
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{saving ? 'Menyimpan...' : 'Simpan Profil & Rasio'}</span>
             </button>
           </form>
         </div>

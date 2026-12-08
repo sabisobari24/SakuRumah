@@ -171,6 +171,7 @@ export const EXPENSE_CATEGORIES: { name: string; group: BudgetGroup }[] = [
   { name: 'Belanja Dapur & Pangan', group: 'needs' },
   { name: 'Tagihan Listrik, Air & Internet', group: 'needs' },
   { name: 'Pendidikan Anak', group: 'needs' },
+  { name: 'Kebutuhan Anak', group: 'needs' },
   { name: 'Kesehatan & Obat', group: 'needs' },
   { name: 'Transportasi & BBM', group: 'needs' },
   { name: 'Cicilan / Sewa Rumah', group: 'needs' },
@@ -305,6 +306,7 @@ export const STARTER_BUDGETS: {
   { category: 'Tagihan Listrik, Air & Internet', limitAmount: 1200000, alertThreshold: 85, group: 'needs' },
   { category: 'Transportasi & BBM', limitAmount: 1000000, alertThreshold: 80, group: 'needs' },
   { category: 'Pendidikan Anak', limitAmount: 1500000, alertThreshold: 90, group: 'needs' },
+  { category: 'Kebutuhan Anak', limitAmount: 1000000, alertThreshold: 80, group: 'needs' },
   { category: 'Hiburan & Wisata Keluarga', limitAmount: 800000, alertThreshold: 80, group: 'wants' },
 ];
 

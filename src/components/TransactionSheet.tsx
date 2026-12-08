@@ -4,6 +4,7 @@ import {
   ArrowDownLeft,
   Calendar,
   CheckCircle2,
+  Loader2,
   Rocket,
   ShoppingBag,
   Trash2,
@@ -610,9 +611,10 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
             <button
               type="submit"
               disabled={saving || numericAmount <= 0}
-              className="flex-1 min-h-[48px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 disabled:opacity-50 text-white font-semibold text-sm px-5 py-3 shadow-md shadow-blue-600/20 transition-all whitespace-nowrap"
+              className="flex-1 min-h-[48px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 disabled:opacity-50 text-white font-semibold text-sm px-5 py-3 shadow-md shadow-blue-600/20 transition-all whitespace-nowrap inline-flex items-center justify-center gap-2"
             >
-              {saving ? 'Menyimpan...' : 'Simpan'}
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
             </button>
           </div>
         </form>

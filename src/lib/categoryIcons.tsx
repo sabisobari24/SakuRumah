@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Award,
+  Baby,
   BadgePercent,
   Banknote,
   Briefcase,
@@ -62,6 +63,12 @@ const CATEGORY_MAP: Record<string, CategoryVisual> = {
     bgClass: 'bg-blue-100 dark:bg-blue-950/80',
     textClass: 'text-[#0052CC] dark:text-sky-400',
     ringClass: 'ring-[#005CE6]',
+  },
+  'Kebutuhan Anak': {
+    icon: Baby,
+    bgClass: 'bg-cyan-100 dark:bg-cyan-950/80',
+    textClass: 'text-cyan-600 dark:text-cyan-400',
+    ringClass: 'ring-cyan-500',
   },
   'Kesehatan & Obat': {
     icon: HeartPulse,

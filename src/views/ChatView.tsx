@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Loader2,
   MessageCircle,
   PiggyBank,
   Radio,
@@ -342,8 +343,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
               aria-label="Kirim pesan"
               className="min-h-[44px] min-w-[48px] px-4 rounded-2xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 disabled:opacity-50 text-white font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm shadow-blue-600/20 whitespace-nowrap shrink-0"
             >
-              <Send className="w-4 h-4" />
-              <span className="hidden sm:inline text-xs">Kirim</span>
+              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <span className="hidden sm:inline text-xs">{sending ? 'Mengirim' : 'Kirim'}</span>
             </button>
           </div>
         </form>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { BellRing, Check, Copy, FileBarChart2, Rocket, Vault, Wallet } from 'lucide-react';
+import { BellRing, Check, Copy, FileBarChart2, Loader2, Rocket, Vault, Wallet } from 'lucide-react';
 import { LakuLogo } from './LakuLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -175,12 +175,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onLogin, error, errorDomain 
               type="button"
               onClick={() => void handleLoginClick()}
               disabled={loggingIn}
-              className="w-full min-h-[50px] inline-flex items-center justify-center gap-3 rounded-2xl bg-[#FACC15] hover:bg-[#FDE047] disabled:opacity-70 text-slate-900 font-bold text-sm px-5 py-3 shadow-md transition-colors active:scale-[0.98]"
+              className="w-full min-h-[50px] inline-flex items-center justify-center gap-3 rounded-2xl bg-[#FACC15] hover:bg-[#FDE047] disabled:opacity-80 text-slate-900 font-bold text-sm px-5 py-3 shadow-md transition-all active:scale-[0.98]"
             >
               <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center shadow-xs shrink-0">
-                <GoogleLogoIcon />
+                {loggingIn ? (
+                  <Loader2 className="w-4 h-4 text-[#0052CC] animate-spin" />
+                ) : (
+                  <GoogleLogoIcon />
+                )}
               </span>
-              <span>{loggingIn ? 'Menghubungkan...' : 'Masuk dengan Google'}</span>
+              <span>{loggingIn ? 'Menghubungkan akun Google...' : 'Masuk dengan Google'}</span>
             </button>
           </div>
         </motion.div>

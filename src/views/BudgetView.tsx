@@ -4,6 +4,7 @@ import {
   Bell,
   BellRing,
   CheckCircle2,
+  Loader2,
   Pencil,
   Plus,
   ShieldCheck,
@@ -25,6 +26,7 @@ import {
   BudgetGroup,
   BudgetStatus,
   EXPENSE_CATEGORIES,
+  STARTER_BUDGETS,
   UserProfile,
 } from '../types/finance';
 
@@ -241,7 +243,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               onClick={() => void onApplyStarterPlan()}
               className="min-h-[44px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] text-white text-xs font-semibold px-4 py-2.5"
             >
-              Pasang 5 Pos Awal
+              Pasang {STARTER_BUDGETS.length} Pos Awal
             </button>
             <button
               type="button"
@@ -473,9 +475,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] text-white text-sm font-semibold px-4 py-2.5"
+                  className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] disabled:opacity-60 text-white text-sm font-semibold px-4 py-2.5 inline-flex items-center justify-center gap-2"
                 >
-                  {saving ? 'Menyimpan...' : 'Simpan'}
+                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
                 </button>
               </div>
             </form>

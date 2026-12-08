@@ -12,6 +12,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { AppLoadingScreen } from './components/AppLoadingScreen';
 import { AuthGate } from './components/AuthGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LakuLogo } from './components/LakuLogo';
@@ -159,9 +160,9 @@ function FamilyFinanceApp() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F4F7FC] dark:bg-[#09111E]">
-        <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">SakuRumah...</p>
-      </div>
+      <AppLoadingScreen
+        subtitle="Memeriksa sesi akun Anda..."
+      />
     );
   }
 
@@ -180,11 +181,9 @@ function FamilyFinanceApp() {
 
   if (loadingData || !family) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F4F7FC] dark:bg-[#09111E]">
-        <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-          Menghubungkan SakuRumah...
-        </p>
-      </div>
+      <AppLoadingScreen
+        subtitle="Menghubungkan data keuangan keluarga realtime..."
+      />
     );
   }
 
@@ -411,9 +410,9 @@ function FamilyFinanceApp() {
           type="button"
           onClick={() => handleOpenNewTx('expense')}
           aria-label="Catat Transaksi"
-          className="lg:hidden fixed bottom-20 right-4 z-40 w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#0052CC] to-[#007BFF] text-white flex items-center justify-center shadow-lg shadow-blue-600/35 ring-2 ring-amber-300/60 active:scale-95 transition-transform"
+          className="lg:hidden fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-3.5 z-30 w-11 h-11 rounded-full bg-[#005CE6]/70 hover:bg-[#005CE6]/90 dark:bg-sky-500/70 backdrop-blur-md text-white flex items-center justify-center border border-white/35 dark:border-white/20 shadow-md shadow-blue-600/15 active:scale-95 transition-all"
         >
-          <Plus className="w-6 h-6" />
+          <Plus className="w-5 h-5" />
         </button>
       )}
 

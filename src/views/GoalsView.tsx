@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil, Plus, Rocket, Trash2, Vault, X } from 'lucide-react';
+import { Loader2, Pencil, Plus, Rocket, Trash2, Vault, X } from 'lucide-react';
 import { NewGoalInput } from '../hooks/useFamilyFinance';
 import { computeInvestmentProjection } from '../lib/analytics';
 import {
@@ -551,9 +551,10 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 text-white text-sm font-semibold px-4 py-2.5 shadow-sm shadow-blue-600/20"
+                  className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-[#0052CC] to-[#007BFF] hover:opacity-95 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2.5 shadow-sm shadow-blue-600/20 inline-flex items-center justify-center gap-2"
                 >
-                  {saving ? 'Menyimpan...' : 'Simpan'}
+                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
                 </button>
               </div>
             </form>
